@@ -24,6 +24,11 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.SliderState
+import androidx.compose.runtime.SideEffect
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.ui.draw.alpha
@@ -302,7 +307,7 @@ private fun GroupCard(
                 // Часовой лимит: 1–60 минут.
                 var minutes by remember(g.minutes) { mutableFloatStateOf(g.minutes.toFloat()) }
                 LabelValue(stringResource(R.string.hour_limit_label), Fmt.dur(ctx, minutes.toLong() * Usage.MIN))
-                Slider(value = minutes, onValueChange = { minutes = Math.round(it).toFloat() }, valueRange = 1f..60f,
+                RoundSlider(value = minutes, onValueChange = { minutes = Math.round(it).toFloat() }, valueRange = 1f..60f,
                     onValueChangeFinished = { val m = minutes.toInt(); onChange { it.copy(minutes = m) } })
                 // Дневной лимит: переключатель и ползунок с шагом 15 минут, до 8 часов.
                 var daily by remember(g.dailyMinutes) { mutableFloatStateOf(maxOf(15, g.dailyMinutes).toFloat()) }
@@ -313,7 +318,7 @@ private fun GroupCard(
                     Switch(checked = g.dailyMinutes > 0, onCheckedChange = { c -> onChange { it.copy(dailyMinutes = if (c) 60 else 0) } })
                 }
                 if (g.dailyMinutes > 0) {
-                    Slider(value = daily, onValueChange = { daily = (Math.round(it / 15f) * 15).toFloat() }, valueRange = 15f..480f,
+                    RoundSlider(value = daily, onValueChange = { daily = (Math.round(it / 15f) * 15).toFloat() }, valueRange = 15f..480f,
                         onValueChangeFinished = { val m = daily.toInt(); onChange { it.copy(dailyMinutes = m) } })
                 }
                 // Приложения группы метками.
@@ -335,6 +340,26 @@ private fun GroupCard(
             }
         }
     }
+}
+
+/** Ползунок с круглой ручкой и сплошной дорожкой (у стандартного M3 ручка — вертикальная полоска). */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun RoundSlider(value: Float, onValueChange: (Float) -> Unit, valueRange: ClosedFloatingPointRange<Float>,
+                        onValueChangeFinished: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    val state = remember(valueRange) { SliderState(value, 0, valueRange) }
+    SideEffect { if (state.value != value) state.value = value }
+    Slider(
+        state = state, onValueChange = onValueChange, onValueChangeFinished = onValueChangeFinished,
+        thumb = { Box(Modifier.size(22.dp).clip(CircleShape).background(cs.primary)) },
+        track = { state ->
+            val frac = state.coercedValueAsFraction
+            Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(cs.surfaceContainerHighest)) {
+                Box(Modifier.fillMaxWidth(frac).fillMaxHeight().background(cs.primary))
+            }
+        },
+    )
 }
 
 /** «Время сессии · 02:04 из 05:00» и полоса остатка под ней: чем меньше осталось, тем короче закрашенная часть. */

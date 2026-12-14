@@ -36,6 +36,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.material3.Typography
+import androidx.compose.ui.text.ExperimentalTextApi
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
+import androidx.compose.ui.text.font.FontWeight
 
 /**
  * Тема приложения — палитра Nord (nordtheme.com, MIT): тёмная Polar Night + Frost,
@@ -71,9 +78,26 @@ private val NordLight = lightColorScheme(
     error = Color(0xFFA5444D), onError = Color(0xFFFFFFFF),
 )
 
+/** Inter (SIL OFL 1.1, лицензия в assets/licenses): один вариативный файл на все начертания. */
+@OptIn(ExperimentalTextApi::class)
+private val Inter = FontFamily(listOf(400, 500, 600, 700).map { w ->
+    Font(R.font.inter, FontWeight(w), variationSettings = FontVariation.Settings(FontVariation.weight(w)))
+})
+
+private val TempusType = Typography().let { t ->
+    fun TextStyle.inter() = copy(fontFamily = Inter)
+    Typography(
+        displayLarge = t.displayLarge.inter(), displayMedium = t.displayMedium.inter(), displaySmall = t.displaySmall.inter(),
+        headlineLarge = t.headlineLarge.inter(), headlineMedium = t.headlineMedium.inter(), headlineSmall = t.headlineSmall.inter(),
+        titleLarge = t.titleLarge.inter(), titleMedium = t.titleMedium.inter(), titleSmall = t.titleSmall.inter(),
+        bodyLarge = t.bodyLarge.inter(), bodyMedium = t.bodyMedium.inter(), bodySmall = t.bodySmall.inter(),
+        labelLarge = t.labelLarge.inter(), labelMedium = t.labelMedium.inter(), labelSmall = t.labelSmall.inter(),
+    )
+}
+
 @Composable
 fun TempusTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = if (isSystemInDarkTheme()) NordDark else NordLight, content = content)
+    MaterialTheme(colorScheme = if (isSystemInDarkTheme()) NordDark else NordLight, typography = TempusType, content = content)
 }
 
 /**
