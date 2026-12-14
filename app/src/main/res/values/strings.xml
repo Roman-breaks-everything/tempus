@@ -108,4 +108,8 @@
     <string name="stats_by_day">By day</string>
     <string name="stats_by_hour">By hour · %s</string>
     <string name="stats_apps">Apps · %s</string>
+    <string name="row_session">Session time</string>
+    <string name="row_daily">Daily limit</string>
+    <string name="of_limit">of %s</string>
+    <string name="hour_limit_label">Hourly limit</string>
 </resources>

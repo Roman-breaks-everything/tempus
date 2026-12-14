@@ -17,6 +17,18 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -193,6 +205,7 @@ private fun GroupsPage(resumes: Int, labels: Map<String, String>) {
             delay(5000)
         }
     }
+    val expanded = remember { mutableStateMapOf<String, Boolean>() }
     var renaming by remember { mutableStateOf<Group?>(null) }
     var deleting by remember { mutableStateOf<Group?>(null) }
     var picking by remember { mutableStateOf<Group?>(null) }
@@ -210,7 +223,7 @@ private fun GroupsPage(resumes: Int, labels: Map<String, String>) {
             }, modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) { Text(stringResource(R.string.perm_overlay)) }
         }
         items(groups, key = { it.id }) { g ->
-            GroupCard(g, usage[g.id], labels,
+            GroupCard(g, usage[g.id], labels, expanded[g.id] == true, onExpand = { expanded[g.id] = expanded[g.id] != true },
                 onChange = { f -> Groups.update(ctx, g.id, f); reload() },
                 onApps = { picking = g }, onRename = { renaming = g }, onDelete = { deleting = g })
         }
@@ -248,56 +261,104 @@ private fun groupUsage(ctx: Context, groups: List<Group>): Map<String, Usage.Res
     return groups.associate { it.id to Usage.forGroup(raw, it.packages, it.limitMs, it.dailyLimitMs, ex, now, null) }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun GroupCard(
-    g: Group, r: Usage.Result?, labels: Map<String, String>,
+    g: Group, r: Usage.Result?, labels: Map<String, String>, expanded: Boolean, onExpand: () -> Unit,
     onChange: ((Group) -> Group) -> Unit, onApps: () -> Unit, onRename: () -> Unit, onDelete: () -> Unit,
 ) {
     val ctx = LocalContext.current
-    TempusCard {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(g.name, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-            Switch(checked = g.enabled, onCheckedChange = { c -> onChange { it.copy(enabled = c) } })
-        }
-        // Часовой лимит: 1–60 минут.
-        var minutes by remember(g.minutes) { mutableFloatStateOf(g.minutes.toFloat()) }
-        Text(stringResource(R.string.group_minutes, minutes.toInt()), style = MaterialTheme.typography.bodyLarge,
-            modifier = Modifier.padding(top = 8.dp))
-        Slider(value = minutes, onValueChange = { minutes = Math.round(it).toFloat() }, valueRange = 1f..60f,
-            onValueChangeFinished = { val m = minutes.toInt(); onChange { it.copy(minutes = m) } })
+    val cs = MaterialTheme.colorScheme
+    Card(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(containerColor = cs.surfaceContainerHigh),
+    ) {
+        Column(Modifier.padding(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            // Заголовок: нажатие раскрывает и сворачивает группу.
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    Modifier.weight(1f).heightIn(min = 48.dp).clickable(onClick = onExpand),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = cs.onSurfaceVariant,
+                        modifier = Modifier.rotate(if (expanded) 90f else 0f))
+                    Spacer(Modifier.width(6.dp))
+                    Text(g.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold,
+                        color = if (g.enabled) cs.onSurface else cs.onSurfaceVariant)
+                }
+                Switch(checked = g.enabled, onCheckedChange = { c -> onChange { it.copy(enabled = c) } })
+            }
 
-        // Дневной лимит: шаг 15 минут, до 8 часов.
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.daily_switch), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-            Switch(checked = g.dailyMinutes > 0, onCheckedChange = { c -> onChange { it.copy(dailyMinutes = if (c) 60 else 0) } })
-        }
-        if (g.dailyMinutes > 0) {
-            var daily by remember(g.dailyMinutes) { mutableFloatStateOf(g.dailyMinutes.toFloat()) }
-            Text(stringResource(R.string.daily_amount, Fmt.dur(ctx, daily.toLong() * Usage.MIN)),
-                style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 4.dp))
-            Slider(value = daily, onValueChange = { daily = (Math.round(it / 15f) * 15).toFloat() },
-                valueRange = 15f..480f,
-                onValueChangeFinished = { val m = daily.toInt(); onChange { it.copy(dailyMinutes = m) } })
-        }
+            // Остатки: всегда видны, и в свёрнутой группе тоже.
+            val dim = if (g.enabled) 1f else 0.55f
+            if (r != null) {
+                TimeRow(stringResource(R.string.row_session), r.hourRemaining, g.limitMs, dim)
+                if (g.dailyMinutes > 0) TimeRow(stringResource(R.string.row_daily), r.dayRemaining, g.dailyLimitMs, dim)
+            }
 
-        // Сколько осталось сейчас.
-        if (r != null) {
-            Text(stringResource(R.string.group_left_hour, Fmt.min(r.hourRemaining), Fmt.min(g.limitMs)),
-                style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp))
-            if (g.dailyMinutes > 0) {
-                Text(stringResource(R.string.group_left_day, Fmt.min(r.dayRemaining), Fmt.min(g.dailyLimitMs)),
-                    style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 2.dp))
+            if (expanded) {
+                HorizontalDivider(color = cs.outlineVariant)
+                // Часовой лимит: 1–60 минут.
+                var minutes by remember(g.minutes) { mutableFloatStateOf(g.minutes.toFloat()) }
+                LabelValue(stringResource(R.string.hour_limit_label), Fmt.dur(ctx, minutes.toLong() * Usage.MIN))
+                Slider(value = minutes, onValueChange = { minutes = Math.round(it).toFloat() }, valueRange = 1f..60f,
+                    onValueChangeFinished = { val m = minutes.toInt(); onChange { it.copy(minutes = m) } })
+                // Дневной лимит: переключатель и ползунок с шагом 15 минут, до 8 часов.
+                var daily by remember(g.dailyMinutes) { mutableFloatStateOf(maxOf(15, g.dailyMinutes).toFloat()) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.daily_switch), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                    if (g.dailyMinutes > 0) Text(Fmt.dur(ctx, daily.toLong() * Usage.MIN), style = MaterialTheme.typography.bodyLarge,
+                        color = cs.onSurfaceVariant, modifier = Modifier.padding(end = 12.dp))
+                    Switch(checked = g.dailyMinutes > 0, onCheckedChange = { c -> onChange { it.copy(dailyMinutes = if (c) 60 else 0) } })
+                }
+                if (g.dailyMinutes > 0) {
+                    Slider(value = daily, onValueChange = { daily = (Math.round(it / 15f) * 15).toFloat() }, valueRange = 15f..480f,
+                        onValueChangeFinished = { val m = daily.toInt(); onChange { it.copy(dailyMinutes = m) } })
+                }
+                // Приложения группы метками.
+                if (g.packages.isEmpty()) {
+                    Text(stringResource(R.string.group_no_apps), style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
+                } else {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        g.packages.forEach { p ->
+                            Text(labels[p] ?: p, style = MaterialTheme.typography.bodySmall, color = cs.onSurface,
+                                modifier = Modifier.border(1.dp, cs.outlineVariant, RoundedCornerShape(50)).padding(horizontal = 12.dp, vertical = 6.dp))
+                        }
+                    }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    TextButton(onClick = onApps) { Text(stringResource(R.string.group_apps)) }
+                    TextButton(onClick = onRename) { Text(stringResource(R.string.group_rename)) }
+                    TextButton(onClick = onDelete) { Text(stringResource(R.string.group_delete), color = cs.error) }
+                }
             }
         }
-        Text(if (g.packages.isEmpty()) stringResource(R.string.group_no_apps)
-            else g.packages.joinToString(" · ") { labels[it] ?: it },
-            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 12.dp))
-        Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.End) {
-            TextButton(onClick = onApps) { Text(stringResource(R.string.group_apps)) }
-            TextButton(onClick = onRename) { Text(stringResource(R.string.group_rename)) }
-            TextButton(onClick = onDelete) { Text(stringResource(R.string.group_delete), color = MaterialTheme.colorScheme.error) }
+    }
+}
+
+/** «Время сессии · 02:04 из 05:00» и полоса остатка под ней: чем меньше осталось, тем короче закрашенная часть. */
+@Composable
+private fun TimeRow(label: String, remaining: Long, limit: Long, alpha: Float) {
+    val cs = MaterialTheme.colorScheme
+    Column(Modifier.alpha(alpha), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text(label, style = MaterialTheme.typography.bodyLarge, color = cs.onSurfaceVariant, modifier = Modifier.weight(1f))
+            Text(Fmt.clock(remaining), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, color = cs.onSurface)
+            Text(" " + stringResource(R.string.of_limit, Fmt.clock(limit)), style = MaterialTheme.typography.bodyLarge, color = cs.onSurfaceVariant)
         }
+        val frac = if (limit > 0) (remaining.toFloat() / limit).coerceIn(0f, 1f) else 0f
+        Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(cs.surfaceContainerHighest)) {
+            Box(Modifier.fillMaxWidth(frac).fillMaxHeight().clip(RoundedCornerShape(4.dp)).background(cs.primary))
+        }
+    }
+}
+
+@Composable
+private fun LabelValue(label: String, value: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        Text(value, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

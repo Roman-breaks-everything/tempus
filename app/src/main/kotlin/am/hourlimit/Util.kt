@@ -18,6 +18,13 @@ object Fmt {
         else String.format(Locale.US, "%d:%02d", s / 60, s % 60)
     }
 
+    /** 02:04, а от часа — 1:30:00. */
+    fun clock(ms: Long): String {
+        val s = maxOf(0L, ms) / 1000
+        return if (s >= 3600) String.format(Locale.US, "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60)
+        else String.format(Locale.US, "%02d:%02d", s / 60, s % 60)
+    }
+
     fun time(t: Long): String = SimpleDateFormat("HH:mm", Locale.US).format(Date(t))
 
     /** «1 ч 05 мин» / «25 мин». */
