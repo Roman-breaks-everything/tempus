@@ -434,6 +434,9 @@ class LimitService : Service() {
 
     private fun showPicker(label: String, groupName: String, remaining: Long, reopen: Boolean) {
         if (overlayKind == "picker") {
+            // Остаток меняется, пока попап открыт (старое время выходит из часа) — цифра в попапе тоже.
+            val cur = Gate.ui.value
+            if (cur is GateUi.Picker && cur.remaining / 1000 != remaining / 1000) Gate.ui.value = cur.copy(remaining = remaining)
             if (reopen) openGate()
             return
         }

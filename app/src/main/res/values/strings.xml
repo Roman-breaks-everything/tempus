@@ -112,4 +112,5 @@
     <string name="row_daily">Daily limit</string>
     <string name="of_limit">of %s</string>
     <string name="hour_limit_label">Hourly limit</string>
+    <string name="returns_at">+%1$s back at %2$s</string>
 </resources>

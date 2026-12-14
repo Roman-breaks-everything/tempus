@@ -26,6 +26,8 @@ object Usage {
         var dayUsed = 0L                    // мс группы с полуночи
         var dayRemaining = Long.MAX_VALUE   // мс до дневного лимита; MAX — дневного лимита нет
         var dayExhausted = false            // упёрлись в дневной лимит
+        var returnAmount = 0L               // сколько вернётся в часовой лимит ближе всего (самый старый заход в окне)
+        var returnAt = 0L                   // когда этот заход целиком выйдет из окна; 0 — возвращать нечего
     }
 
     /**
@@ -161,6 +163,8 @@ object Usage {
         val used = iv.sumOf { it[1] - it[0] }
         r.used = used
         r.remaining = maxOf(0L, limit - used)
+        // Скользящий час: самый старый заход в окне вернётся в лимит, когда выйдет из окна.
+        iv.firstOrNull()?.let { r.returnAmount = it[1] - it[0]; r.returnAt = it[1] + HOUR }
         if (r.remaining < MIN) {
             // Сколько должно «выпасть» из окна, чтобы снова осталась минута.
             var excess = used - (limit - MIN)

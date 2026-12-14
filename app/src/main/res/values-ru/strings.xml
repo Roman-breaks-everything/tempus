@@ -114,4 +114,5 @@
     <string name="row_daily">Дневной лимит</string>
     <string name="of_limit">из %s</string>
     <string name="hour_limit_label">Лимит в час</string>
+    <string name="returns_at">+%1$s вернётся в %2$s</string>
 </resources>

@@ -299,6 +299,11 @@ private fun GroupCard(
             val dim = if (g.enabled) 1f else 0.55f
             if (r != null) {
                 TimeRow(stringResource(R.string.row_session), r.hourRemaining, g.limitMs, dim)
+                if (r.returnAt > 0 && r.hourRemaining < g.limitMs) {
+                    Text(stringResource(R.string.returns_at, Fmt.min(r.returnAmount), Fmt.time(r.returnAt)),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.alpha(dim).padding(top = 0.dp))
+                }
                 if (g.dailyMinutes > 0) TimeRow(stringResource(R.string.row_daily), r.dayRemaining, g.dailyLimitMs, dim)
             }
 
