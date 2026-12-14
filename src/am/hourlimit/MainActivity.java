@@ -45,7 +45,6 @@ public class MainActivity extends Activity {
     private LinearLayout tabsHolder;
     private LinearLayout content;
     private boolean journalTab;
-    private TextView guardState;
     private Map<String, String> labels;   // пакет → название, все запускаемые приложения
 
     @Override protected void onCreate(Bundle b) {
@@ -67,17 +66,23 @@ public class MainActivity extends Activity {
             return WindowInsets.CONSUMED;
         });
 
+        LinearLayout header = new LinearLayout(this);
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        header.setGravity(Gravity.CENTER_VERTICAL);
         TextView title = ui.text("Tempus", UI.HEADLINE_M, false, ui.onSurface);
         title.setPadding(ui.dp(4), 0, 0, 0);
-        root.addView(title);
+        header.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
+        header.addView(ui.button(getString(R.string.settings), UI.TEXT,
+                v -> startActivity(new Intent(this, SettingsActivity.class))));
+        root.addView(header);
         status = ui.text("", UI.BODY_M, false, ui.onSurfaceVariant);
         status.setPadding(ui.dp(4), ui.dp(4), ui.dp(4), 0);
         root.addView(status);
 
-        usageBtn = ui.button("Выдать доступ к истории использования", UI.FILLED,
+        usageBtn = ui.button(getString(R.string.perm_usage), UI.FILLED,
                 v -> startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)));
         root.addView(usageBtn, UI.full(ui.dp(12)));
-        overlayBtn = ui.button("Выдать показ поверх окон", UI.FILLED, v -> startActivity(new Intent(
+        overlayBtn = ui.button(getString(R.string.perm_overlay), UI.FILLED, v -> startActivity(new Intent(
                 Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName()))));
         root.addView(overlayBtn, UI.full(ui.dp(8)));
 
@@ -87,26 +92,6 @@ public class MainActivity extends Activity {
         content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
         root.addView(content);
-
-        // Защита от заморозки HyperOS.
-        root.addView(section("Защита от заморозки"));
-        LinearLayout guardCard = ui.card();
-        guardState = ui.text("", UI.BODY_M, false, ui.onSurfaceVariant);
-        guardCard.addView(guardState);
-        Switch guard = new Switch(this);
-        guard.setText("Окно-страховка 1×1");
-        ui.style(guard);
-        guard.setChecked(Prefs.keepAliveWindow(this));
-        guard.setOnCheckedChangeListener((v, c) -> Prefs.setKeepAliveWindow(this, c));
-        guardCard.addView(guard, UI.full(ui.dp(8)));
-        guardCard.addView(ui.text("Включай, если Tempus убрали из списка HyperOS. Android будет показывать уведомление «поверх других окон».",
-                UI.BODY_S, false, ui.onSurfaceVariant));
-        root.addView(guardCard);
-
-        TextView credits = ui.text("Иконка: «Hourglass» (Lorc) и «Death Skull» (sbed), game-icons.net, CC BY 3.0.",
-                UI.BODY_S, false, ui.onSurfaceVariant);
-        credits.setPadding(ui.dp(4), ui.dp(24), ui.dp(4), 0);
-        root.addView(credits);
 
         setContentView(scroll);
         if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
@@ -123,20 +108,16 @@ public class MainActivity extends Activity {
         overlayBtn.setVisibility(overlayOk ? View.GONE : View.VISIBLE);
         if (usageOk && overlayOk) {
             LimitService.start(this);
-            status.setText("Сторож работает. При входе в приложение из группы спросит, на сколько заходишь.");
+            status.setText(R.string.main_running);
         } else {
-            status.setText("Не хватает разрешений — выдай их кнопками ниже.");
+            status.setText(R.string.main_no_perms);
         }
-        String st = Prefs.allowlistState(this);
-        guardState.setText("yes".equals(st) ? "Tempus в списке HyperOS — страховка не нужна."
-                : "no".equals(st) ? "Tempus НЕ в списке HyperOS — включи страховку или добавь его снова."
-                : "Список HyperOS ещё не проверен.");
         render();
     }
 
     private void render() {
         tabsHolder.removeAllViews();
-        tabsHolder.addView(ui.segmented(new String[]{"Группы", "Журнал"}, journalTab ? 1 : 0, i -> {
+        tabsHolder.addView(ui.segmented(new String[]{getString(R.string.tab_groups), getString(R.string.tab_stats)}, journalTab ? 1 : 0, i -> {
             journalTab = i == 1;
             render();
         }), new LinearLayout.LayoutParams(-1, -2));
@@ -155,11 +136,11 @@ public class MainActivity extends Activity {
     private void renderGroups() {
         List<Groups.Group> groups = Groups.load(this);
         for (Groups.Group g : groups) content.addView(groupCard(g));
-        Button add = ui.button("+  Добавить группу", UI.TONAL, v -> {
+        Button add = ui.button(getString(R.string.group_add), UI.TONAL, v -> {
             List<Groups.Group> gs = Groups.load(this);
             Groups.Group g = new Groups.Group();
             g.id = Groups.newId(gs);
-            g.name = "Группа " + (gs.size() + 1);
+            g.name = getString(R.string.new_group, gs.size() + 1);
             g.minutes = 10;
             gs.add(g);
             Groups.save(this, gs);
@@ -205,23 +186,23 @@ public class MainActivity extends Activity {
             if (apps.length() > 0) apps.append(" · ");
             apps.append(label(p));
         }
-        card.addView(ui.text(apps.length() == 0 ? "Приложений нет" : apps.toString(), UI.BODY_M, false, ui.onSurfaceVariant));
+        card.addView(ui.text(apps.length() == 0 ? getString(R.string.group_no_apps) : apps.toString(), UI.BODY_M, false, ui.onSurfaceVariant));
 
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.END);
-        row.addView(ui.button("Приложения", UI.TEXT, v -> pickApps(g.id)));
-        row.addView(ui.button("Название", UI.TEXT, v -> rename(g.id, g.name)));
-        Button del = ui.button("Удалить", UI.TEXT, v -> new AlertDialog.Builder(this)
-                .setTitle("Удалить группу?")
-                .setMessage("«" + g.name + "» и её лимит будут удалены.")
-                .setPositiveButton("Удалить", (d, w) -> {
+        row.addView(ui.button(getString(R.string.group_apps), UI.TEXT, v -> pickApps(g.id)));
+        row.addView(ui.button(getString(R.string.group_rename), UI.TEXT, v -> rename(g.id, g.name)));
+        Button del = ui.button(getString(R.string.group_delete), UI.TEXT, v -> new AlertDialog.Builder(this)
+                .setTitle(getString(R.string.group_delete_title, g.name))
+                .setMessage(R.string.group_delete_body)
+                .setPositiveButton(R.string.group_delete, (d, w) -> {
                     List<Groups.Group> gs = Groups.load(this);
                     gs.removeIf(x -> x.id.equals(g.id));
                     Groups.save(this, gs);
                     render();
                 })
-                .setNegativeButton("Отмена", null)
+                .setNegativeButton(R.string.cancel, null)
                 .show());
         del.setTextColor(ui.error);
         row.addView(del);
@@ -230,7 +211,7 @@ public class MainActivity extends Activity {
     }
 
     private void setMinutesText(TextView t, int m) {
-        t.setText(m + " мин в скользящий час");
+        t.setText(getString(R.string.group_minutes, m));
     }
 
     private interface Edit { void apply(Groups.Group g); }
@@ -250,14 +231,14 @@ public class MainActivity extends Activity {
         box.setPadding(ui.dp(24), ui.dp(8), ui.dp(24), 0);
         box.addView(input, new LinearLayout.LayoutParams(-1, -2));
         new AlertDialog.Builder(this)
-                .setTitle("Название группы")
+                .setTitle(R.string.group_name)
                 .setView(box)
-                .setPositiveButton("Сохранить", (d, w) -> {
+                .setPositiveButton(R.string.save, (d, w) -> {
                     String n = input.getText().toString().trim();
                     if (!n.isEmpty()) update(id, g -> g.name = n);
                     render();
                 })
-                .setNegativeButton("Отмена", null)
+                .setNegativeButton(R.string.cancel, null)
                 .show();
     }
 
@@ -282,13 +263,13 @@ public class MainActivity extends Activity {
         boolean[] checked = new boolean[pkgs.size()];
         for (int i = 0; i < pkgs.size(); i++) {
             String p = pkgs.get(i);
-            names[i] = labels.get(p) + (owner.containsKey(p) ? "  · в «" + owner.get(p) + "»" : "");
+            names[i] = owner.containsKey(p) ? getString(R.string.pick_in_group, labels.get(p), owner.get(p)) : labels.get(p);
             checked[i] = selected.contains(p);
         }
         new AlertDialog.Builder(this)
-                .setTitle("Приложения группы")
+                .setTitle(R.string.pick_apps)
                 .setMultiChoiceItems(names, checked, (d, which, isChecked) -> checked[which] = isChecked)
-                .setPositiveButton("Готово", (d, w) -> {
+                .setPositiveButton(R.string.done, (d, w) -> {
                     List<Groups.Group> all = Groups.load(this);
                     for (Groups.Group g : all) {
                         for (int i = 0; i < pkgs.size(); i++) {
@@ -303,7 +284,7 @@ public class MainActivity extends Activity {
                     Groups.save(this, all);
                     render();
                 })
-                .setNegativeButton("Отмена", null)
+                .setNegativeButton(R.string.cancel, null)
                 .show();
     }
 
@@ -311,10 +292,10 @@ public class MainActivity extends Activity {
 
     private void renderJournal() {
         if (!hasUsageAccess()) {
-            content.addView(ui.text("Нет доступа к истории использования.", UI.BODY_M, false, ui.onSurfaceVariant));
+            content.addView(ui.text(getString(R.string.stats_no_access), UI.BODY_M, false, ui.onSurfaceVariant));
             return;
         }
-        TextView loading = ui.text("Считаю…", UI.BODY_M, false, ui.onSurfaceVariant);
+        TextView loading = ui.text(getString(R.string.loading), UI.BODY_M, false, ui.onSurfaceVariant);
         loading.setPadding(ui.dp(4), ui.dp(16), 0, 0);
         content.addView(loading);
         new Thread(() -> {
@@ -328,16 +309,15 @@ public class MainActivity extends Activity {
             new Handler(Looper.getMainLooper()).post(() -> {
                 if (!journalTab) return;
                 content.removeAllViews();
-                SimpleDateFormat df = new SimpleDateFormat("EE, d MMM", new Locale("ru"));
+                SimpleDateFormat df = new SimpleDateFormat("EE, d MMM", getResources().getConfiguration().getLocales().get(0));
                 for (Groups.Group g : gs) {
-                    content.addView(section(g.name + " · " + g.minutes + " мин/час"));
+                    content.addView(section(getString(R.string.stats_group, g.name, g.minutes)));
                     if (g.packages.isEmpty()) {
-                        content.addView(ui.text("Приложений нет", UI.BODY_M, false, ui.onSurfaceVariant));
+                        content.addView(ui.text(getString(R.string.group_no_apps), UI.BODY_M, false, ui.onSurfaceVariant));
                     }
                     for (String p : g.packages) content.addView(appTable(p, raw, evs, days, df));
                 }
-                TextView note = ui.text("Заходы — сколько раз открывал приложение. Блоки — сколько раз Tempus выкинул. "
-                        + "Отказы — сколько раз нажал «Не заходить». Блоки и отказы считаются с версии 3.2.",
+                TextView note = ui.text(getString(R.string.stats_note),
                         UI.BODY_S, false, ui.onSurfaceVariant);
                 note.setPadding(ui.dp(4), ui.dp(16), ui.dp(4), 0);
                 content.addView(note);
@@ -365,20 +345,20 @@ public class MainActivity extends Activity {
         head.setOrientation(LinearLayout.HORIZONTAL);
         head.setGravity(Gravity.BOTTOM);
         head.addView(ui.text(label(pkg), UI.TITLE_L, false, ui.onSurface), new LinearLayout.LayoutParams(0, -2, 1));
-        head.addView(ui.text(fmtDur(tt) + " за неделю", UI.TITLE_S, true, ui.primary));
+        head.addView(ui.text(getString(R.string.stats_week, fmtDur(tt)), UI.TITLE_S, true, ui.primary));
         card.addView(head);
 
-        LinearLayout hdr = row("", "Время", "Заходы", "Блоки", "Отказы", UI.LABEL_L, true, ui.onSurfaceVariant);
+        LinearLayout hdr = row("", getString(R.string.col_time), getString(R.string.col_opens), getString(R.string.col_blocks), getString(R.string.col_skips), UI.LABEL_L, true, ui.onSurfaceVariant);
         hdr.setPadding(0, ui.dp(12), 0, ui.dp(4));
         card.addView(hdr);
         card.addView(ui.divider());
         for (int i = 0; i < days.length; i++) {
-            String day = i == 0 ? "Сегодня" : i == 1 ? "Вчера" : df.format(new Date(days[i]));
+            String day = i == 0 ? getString(R.string.today) : i == 1 ? getString(R.string.yesterday) : df.format(new Date(days[i]));
             card.addView(row(day, fmtDur(time[i]), num(opens[i]), num(blocks[i]), num(declines[i]),
                     UI.BODY_M, false, i == 0 ? ui.onSurface : ui.onSurfaceVariant));
         }
         card.addView(ui.divider());
-        card.addView(row("Итого", fmtDur(tt), num(to), num(tb), num(td), UI.BODY_M, true, ui.onSurface));
+        card.addView(row(getString(R.string.total), fmtDur(tt), num(to), num(tb), num(td), UI.BODY_M, true, ui.onSurface));
         return card;
     }
 
@@ -418,10 +398,10 @@ public class MainActivity extends Activity {
         return l != null ? l : pkg;
     }
 
-    private static String fmtDur(long ms) {
+    private String fmtDur(long ms) {
         long m = ms / 60_000;
-        if (m >= 60) return String.format(Locale.US, "%d ч %02d мин", m / 60, m % 60);
-        return m + " мин";
+        if (m >= 60) return getString(R.string.dur_hm, (int) (m / 60), (int) (m % 60));
+        return getString(R.string.dur_m, (int) m);
     }
 
     private boolean hasUsageAccess() {

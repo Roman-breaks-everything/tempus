@@ -49,10 +49,16 @@ public class LimitService extends Service {
     private WindowManager wm;
     private NotificationManager nm;
 
-    // Оверлей: null, "picker" или "blocked".
-    private View overlay;
+    static LimitService instance;
+
+    // Прозрачный экран (GateActivity): что показываем — null, "picker" или "blocked".
     private String overlayKind;
     private TextView overlayText;
+    private GateActivity gate;
+    private boolean gateShown;        // экран сейчас на переднем плане
+    private long gateRequestedAt;
+    private String pickLabel, pickGroup, blockHead, blockBody;
+    private long pickRemaining;
 
     // Сессия.
     private long sessionBudget;     // мс, выбранные в попапе; 0 — сессии нет
@@ -116,15 +122,13 @@ public class LimitService extends Service {
 
     @Override public void onCreate() {
         super.onCreate();
+        instance = this;
         FileLog.init(this);
         usm = (UsageStatsManager) getSystemService(USAGE_STATS_SERVICE);
         wm = (WindowManager) getSystemService(WINDOW_SERVICE);
         nm = getSystemService(NotificationManager.class);
-        nm.createNotificationChannel(new NotificationChannel(
-                CH_STATUS, "Статус лимита", NotificationManager.IMPORTANCE_LOW));
-        nm.createNotificationChannel(new NotificationChannel(
-                CH_WARN, "Предупреждения", NotificationManager.IMPORTANCE_HIGH));
-        startForeground(NOTIF_STATUS, statusNotif("Запускаюсь…"),
+        createChannels();
+        startForeground(NOTIF_STATUS, statusNotif(getString(R.string.status_starting)),
                 ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
         lastTick = System.currentTimeMillis();
         syncKeepAlive();
@@ -133,6 +137,20 @@ public class LimitService extends Service {
         f.addAction(Intent.ACTION_USER_PRESENT);
         registerReceiver(screenReceiver, f);
         FileLog.w("service created, excluded intervals: " + excluded.size());
+    }
+
+    /** Каналы уведомлений; повторный вызов обновляет их названия после смены языка. */
+    private void createChannels() {
+        nm.createNotificationChannel(new NotificationChannel(
+                CH_STATUS, getString(R.string.channel_status), NotificationManager.IMPORTANCE_LOW));
+        nm.createNotificationChannel(new NotificationChannel(
+                CH_WARN, getString(R.string.channel_warn), NotificationManager.IMPORTANCE_HIGH));
+    }
+
+    @Override public void onConfigurationChanged(android.content.res.Configuration c) {
+        super.onConfigurationChanged(c);
+        createChannels();
+        lastStatus = ""; // перерисовать шторку на новом языке
     }
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
@@ -150,6 +168,7 @@ public class LimitService extends Service {
             keepAlive = null;
         }
         FileLog.w("service destroyed");
+        if (instance == this) instance = null;
         super.onDestroy();
     }
 
@@ -205,8 +224,7 @@ public class LimitService extends Service {
         boolean screenOn = pm != null && pm.isInteractive();
         if (gap > FREEZE_GAP && screenOn && lastScreenOn && keepAlive == null) {
             FileLog.w("freeze gap detected: " + gap + " ms");
-            warnGuard("Tempus засыпал на " + (gap / 1000) + " с: HyperOS его замораживала. "
-                    + "Включи «Окно-страховку» в Tempus или добавь его в список HyperOS снова.");
+            warnGuard(getString(R.string.guard_gap_title), getString(R.string.guard_gap_body, (int) (gap / 1000)));
         }
         lastScreenOn = screenOn;
         if (now - lastAllowCheck < 60_000) return;
@@ -216,18 +234,17 @@ public class LimitService extends Service {
         if (Boolean.FALSE.equals(in) && keepAlive == null && !allowWarned) {
             allowWarned = true;
             FileLog.w("not in game allowlist");
-            warnGuard("Tempus убран из списка HyperOS и может засыпать. "
-                    + "Включи «Окно-страховку» в Tempus или подключи телефон, чтобы добавить его снова.");
+            warnGuard(getString(R.string.guard_list_title), getString(R.string.guard_list_body));
         } else if (Boolean.TRUE.equals(in)) {
             allowWarned = false;
         }
     }
 
-    private void warnGuard(String text) {
+    private void warnGuard(String title, String text) {
         FileLog.w("guard: " + text);
         nm.notify(NOTIF_GUARD, new Notification.Builder(this, CH_WARN)
                 .setSmallIcon(R.drawable.ic_stat)
-                .setContentTitle("Защита от заморозки")
+                .setContentTitle(title)
                 .setContentText(text)
                 .setStyle(new Notification.BigTextStyle().bigText(text))
                 .setContentIntent(openApp())
@@ -273,6 +290,11 @@ public class LimitService extends Service {
         if ("picker".equals(overlayKind) && pickerShownAt > 0) ex.add(new long[]{pickerShownAt, now});
         Usage.Raw raw = Usage.scan(usm, now - 2 * Usage.HOUR, now, all);
         String fg = raw.foreground;
+        // Под попапом приложение на паузе и в событиях его нет — считаем, что человек всё ещё в нём.
+        boolean fgReal = fg != null;
+        if (fg == null && "picker".equals(overlayKind) && pickerPkg != null) fg = pickerPkg;
+        // Приложение оказалось поверх нашего экрана (например, через недавние) — показать экран заново.
+        boolean reopenGate = fgReal && overlayKind != null && !gateShown && now - gateRequestedAt > 2000;
 
         Groups.Group fgGroup = null;
         Usage.Result r = null;
@@ -284,7 +306,7 @@ public class LimitService extends Service {
             boolean exh = gr.remaining < EMPTY;
             if (exh) exhaustedGroups.add(g.id);
             else if (gr.remaining >= Usage.MIN && exhaustedGroups.remove(g.id)) {
-                warn("Снова можно", g.name + ": доступно " + fmtMin(gr.remaining) + " из " + fmtMin(g.limitMs()));
+                warn(getString(R.string.warn_again_title), getString(R.string.warn_again_body, g.name, fmtMin(gr.remaining)));
             }
             if (fg != null && g.packages.contains(fg)) {
                 fgGroup = g;
@@ -330,36 +352,37 @@ public class LimitService extends Service {
         if (r.remaining < EMPTY) {
             endSession();
             String again = fmtTime(r.availableAt);
-            showBlocked("Лимит исчерпан", "«" + fgGroup.name + "»: " + fmtMin(fgGroup.limitMs())
-                    + " в час уже использованы. Снова можно в " + again + ".");
             if (!fg.equals(sentHomeFor)) {
-                warn("Лимит исчерпан", fgGroup.name + ": снова можно в " + again);
+                warn(getString(R.string.limit_title), getString(R.string.warn_limit_body, fgGroup.name, again));
                 Stats.add(this, fg, Stats.BLOCK);
             }
+            // Сначала на рабочий стол, потом экран блокировки — чтобы он оказался поверх.
             sendHomeOnce(fg);
+            showBlocked(getString(R.string.limit_title), getString(R.string.limit_body, fgGroup.name, again), reopenGate);
             return;
         }
         if (sessionBudget == 0) {
             pickerPkg = fg;
-            showPicker(label, fgGroup.name, r.remaining);
+            showPicker(label, fgGroup.name, r.remaining, reopenGate);
             if ("picker".equals(overlayKind)) sessionGroupPending = fgGroup.id;
             return;
         }
         long sessionLeft = sessionBudget - sessionUsed;
         if (sessionLeft <= 0) {
             FileLog.w("session over in " + fg);
+            String over = sessionOverText(label, sessionBudget);
             endSession();
-            warn("Сессия закончилась", label + ": время вышло");
-            showBlocked("Сессия закончилась", label + ": выбранное время вышло.");
+            warn(getString(R.string.session_title), over);
             if (!fg.equals(sentHomeFor)) Stats.add(this, fg, Stats.BLOCK);
             sendHomeOnce(fg);
+            showBlocked(getString(R.string.session_title), over, reopenGate);
             return;
         }
         hideOverlay();
         long left = Math.min(sessionLeft, r.remaining);
         if (!warnedMinute && left <= Usage.MIN) {
             warnedMinute = true;
-            warn("Осталась минута", label + ": " + fmtMin(left));
+            warn(getString(R.string.warn_minute_title), getString(R.string.warn_minute_body, label));
         }
     }
 
@@ -411,15 +434,15 @@ public class LimitService extends Service {
         }
     }
 
-    // ---------- оверлеи ----------
+    // ---------- прозрачный экран: попап и блокировка ----------
 
     /** Полноэкранная подложка-затемнение и по центру карточка-диалог в стиле M3 (скругление 28dp). */
-    private LinearLayout[] dialogFrame(UI ui) {
-        LinearLayout scrim = new LinearLayout(this);
+    private LinearLayout[] dialogFrame(Context c, UI ui) {
+        LinearLayout scrim = new LinearLayout(c);
         scrim.setGravity(Gravity.CENTER);
         scrim.setBackgroundColor(ui.dark ? 0xE6000000 : 0xCC000000);
         scrim.setPadding(ui.dp(24), ui.dp(24), ui.dp(24), ui.dp(24));
-        LinearLayout card = new LinearLayout(this);
+        LinearLayout card = new LinearLayout(c);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setBackground(ui.shape(ui.containerHigh, 28, 0));
         card.setPadding(ui.dp(24), ui.dp(24), ui.dp(24), ui.dp(20));
@@ -427,114 +450,151 @@ public class LimitService extends Service {
         return new LinearLayout[]{scrim, card};
     }
 
-    private void showPicker(String label, String groupName, long remaining) {
-        if ("picker".equals(overlayKind)) return;
-        hideOverlay();
-        UI ui = new UI(this);
-        LinearLayout[] f = dialogFrame(ui);
-        LinearLayout card = f[1];
-        card.addView(ui.text(label, UI.HEADLINE_S, false, ui.onSurface));
-        card.addView(ui.text("На сколько заходишь? В группе «" + groupName + "» в этот час осталось "
-                + fmtMin(remaining) + ".", UI.BODY_M, false, ui.onSurfaceVariant), UI.full(ui.dp(12)));
-        int maxMin = (int) (remaining / Usage.MIN);
-        LinearLayout row = null;
-        int inRow = 0;
-        for (int m : CHOICES) {
-            if (m > maxMin) break;
-            if (row == null || inRow == 3) {
-                row = new LinearLayout(this);
-                row.setOrientation(LinearLayout.HORIZONTAL);
-                card.addView(row, UI.full(ui.dp(inRow == 3 ? 8 : 20)));
-                inRow = 0;
-            }
-            final int min = m;
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1);
-            if (inRow > 0) lp.leftMargin = ui.dp(8);
-            row.addView(ui.button(m + " мин", UI.TONAL, v -> startSession(min)), lp);
-            inRow++;
+    private void showPicker(String label, String groupName, long remaining, boolean reopen) {
+        if ("picker".equals(overlayKind)) {
+            if (reopen) openGate();
+            return;
         }
-        // «Весь остаток» — всегда, с точным временем на момент нажатия.
-        card.addView(ui.button("Весь остаток — " + fmtMin(remaining), UI.FILLED,
-                v -> startSessionMs(lastRemaining)), UI.full(ui.dp(maxMin > 0 ? 12 : 20)));
-        LinearLayout actions = new LinearLayout(this);
-        actions.setGravity(Gravity.END);
-        actions.addView(ui.button("Не заходить", UI.TEXT, v -> {
-            if (pickerPkg != null) Stats.add(this, pickerPkg, Stats.DECLINE);
-            hideOverlay();
-            goHome();
-        }));
-        card.addView(actions, UI.full(ui.dp(12)));
-        addOverlay(f[0], "picker", null);
+        hideOverlay();
+        pickLabel = label;
+        pickGroup = groupName;
+        pickRemaining = remaining;
+        overlayKind = "picker";
+        pickerShownAt = System.currentTimeMillis();
+        openGate();
     }
 
-    private void showBlocked(String head, String body) {
+    private void showBlocked(String head, String body, boolean reopen) {
         if ("blocked".equals(overlayKind)) {
-            overlayText.setText(body);
+            blockBody = body;
+            if (overlayText != null) overlayText.setText(body);
+            if (reopen) openGate();
             return;
         }
         hideOverlay();
         blockedUntil = System.currentTimeMillis() + BLOCK_HOLD;
-        UI ui = new UI(this);
-        LinearLayout[] f = dialogFrame(ui);
-        LinearLayout card = f[1];
-        TextView icon = ui.text("⌛", 32, false, ui.primary);
-        icon.setGravity(Gravity.CENTER);
-        card.addView(icon, UI.full(0));
-        TextView h = ui.text(head, UI.HEADLINE_S, false, ui.onSurface);
-        h.setGravity(Gravity.CENTER);
-        card.addView(h, UI.full(ui.dp(12)));
-        TextView t = ui.text(body, UI.BODY_M, false, ui.onSurfaceVariant);
-        t.setGravity(Gravity.CENTER);
-        card.addView(t, UI.full(ui.dp(12)));
-        LinearLayout actions = new LinearLayout(this);
-        actions.setGravity(Gravity.END);
-        actions.addView(ui.button("Понятно", UI.TEXT, v -> {
-            blockedUntil = 0;
-            hideOverlay();
-        }));
-        card.addView(actions, UI.full(ui.dp(20)));
-        addOverlay(f[0], "blocked", t);
+        blockHead = head;
+        blockBody = body;
+        overlayKind = "blocked";
+        openGate();
     }
 
-    private void addOverlay(View v, String kind, TextView text) {
-        if (!Settings.canDrawOverlays(this)) {
-            FileLog.w("no overlay permission");
-            return;
-        }
-        WindowManager.LayoutParams p = new WindowManager.LayoutParams(
-                WindowManager.LayoutParams.MATCH_PARENT,
-                WindowManager.LayoutParams.MATCH_PARENT,
-                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
-                        | WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
-                PixelFormat.TRANSLUCENT);
+    private void openGate() {
+        gateRequestedAt = System.currentTimeMillis();
         try {
-            wm.addView(v, p);
-            FileLog.w("overlay shown: " + kind);
-            overlay = v;
-            overlayKind = kind;
-            if ("picker".equals(kind)) pickerShownAt = System.currentTimeMillis();
-            overlayText = text;
+            startActivity(new Intent(this, GateActivity.class)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_USER_ACTION));
+            FileLog.w("gate opened: " + overlayKind);
         } catch (Throwable t) {
-            FileLog.e("addView failed", t);
+            FileLog.e("gate open failed", t);
+        }
+    }
+
+    /** Строит содержимое экрана для GateActivity; null — показывать нечего. */
+    View buildGate(GateActivity a) {
+        if (overlayKind == null) return null;
+        gate = a;
+        UI ui = new UI(a);
+        LinearLayout[] f = dialogFrame(a, ui);
+        LinearLayout card = f[1];
+        overlayText = null;
+        if ("picker".equals(overlayKind)) {
+            long remaining = pickRemaining;
+            card.addView(ui.text(pickLabel, UI.HEADLINE_S, false, ui.onSurface));
+            card.addView(ui.text(a.getString(R.string.picker_body, pickGroup, fmtMin(remaining)), UI.BODY_M, false, ui.onSurfaceVariant), UI.full(ui.dp(12)));
+            int maxMin = (int) (remaining / Usage.MIN);
+            LinearLayout row = null;
+            int inRow = 0;
+            for (int m : CHOICES) {
+                if (m > maxMin) break;
+                if (row == null || inRow == 3) {
+                    row = new LinearLayout(a);
+                    row.setOrientation(LinearLayout.HORIZONTAL);
+                    card.addView(row, UI.full(ui.dp(inRow == 3 ? 8 : 20)));
+                    inRow = 0;
+                }
+                final int min = m;
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1);
+                if (inRow > 0) lp.leftMargin = ui.dp(8);
+                row.addView(ui.button(a.getString(R.string.picker_min, m), UI.TONAL, v -> startSession(min)), lp);
+                inRow++;
+            }
+            // «Весь остаток» — всегда, с точным временем на момент нажатия.
+            card.addView(ui.button(a.getString(R.string.picker_all, fmtMin(remaining)), UI.FILLED,
+                    v -> startSessionMs(lastRemaining)), UI.full(ui.dp(maxMin > 0 ? 12 : 20)));
+            LinearLayout actions = new LinearLayout(a);
+            actions.setGravity(Gravity.END);
+            actions.addView(ui.button(a.getString(R.string.picker_skip), UI.TEXT, v -> decline()));
+            card.addView(actions, UI.full(ui.dp(12)));
+        } else {
+            TextView icon = ui.text("⌛", 32, false, ui.primary);
+            icon.setGravity(Gravity.CENTER);
+            card.addView(icon, UI.full(0));
+            TextView h = ui.text(blockHead, UI.HEADLINE_S, false, ui.onSurface);
+            h.setGravity(Gravity.CENTER);
+            card.addView(h, UI.full(ui.dp(12)));
+            TextView t = ui.text(blockBody, UI.BODY_M, false, ui.onSurfaceVariant);
+            t.setGravity(Gravity.CENTER);
+            card.addView(t, UI.full(ui.dp(12)));
+            overlayText = t;
+            LinearLayout actions = new LinearLayout(a);
+            actions.setGravity(Gravity.END);
+            actions.addView(ui.button(a.getString(R.string.close), UI.TEXT, v -> dismissBlocked()));
+            card.addView(actions, UI.full(ui.dp(20)));
+        }
+        return f[0];
+    }
+
+    private void decline() {
+        if (pickerPkg != null) Stats.add(this, pickerPkg, Stats.DECLINE);
+        hideOverlay();
+        goHome();
+    }
+
+    private void dismissBlocked() {
+        blockedUntil = 0;
+        hideOverlay();
+    }
+
+    /** «Назад» на экране: на попапе — как «Не заходить», на блокировке — как «Понятно». */
+    void gateBack() {
+        if ("picker".equals(overlayKind)) decline();
+        else if ("blocked".equals(overlayKind)) dismissBlocked();
+        else if (gate != null) gate.finish();
+    }
+
+    void gateVisible(GateActivity a, boolean shown) {
+        if (a.isFinishing()) return;
+        if (gate == a || gate == null) {
+            gate = a;
+            gateShown = shown;
+        }
+    }
+
+    void gateDestroyed(GateActivity a) {
+        if (gate == a) {
+            gate = null;
+            gateShown = false;
+            overlayText = null;
         }
     }
 
     private void hideOverlay() {
-        if (overlay == null) return;
-        try {
-            wm.removeView(overlay);
-        } catch (Throwable ignored) {
-        }
+        if (overlayKind == null) return;
         if ("picker".equals(overlayKind) && pickerShownAt > 0) {
             excluded.add(new long[]{pickerShownAt, System.currentTimeMillis()});
             saveExcluded();
             pickerShownAt = 0;
         }
-        FileLog.w("overlay hidden: " + overlayKind);
-        overlay = null;
+        FileLog.w("gate hidden: " + overlayKind);
         overlayKind = null;
         overlayText = null;
+        if (gate != null) {
+            GateActivity g = gate;
+            gate = null;
+            gateShown = false;
+            g.finish();
+        }
     }
 
     // ---------- уведомления ----------
@@ -542,10 +602,11 @@ public class LimitService extends Service {
     /** Строка одной группы для шторки. */
     private String groupLine(Groups.Group g, Usage.Result r) {
         String line = r.remaining < EMPTY
-                ? g.name + ": лимит исчерпан" + (r.availableAt > 0 ? ", снова в " + fmtTime(r.availableAt) : "")
-                : g.name + ": осталось " + fmtMin(r.remaining) + " из " + fmtMin(g.limitMs());
+                ? (r.availableAt > 0 ? getString(R.string.status_closed, g.name, fmtTime(r.availableAt))
+                        : getString(R.string.status_closed_plain, g.name))
+                : getString(R.string.status_left, g.name, fmtMin(r.remaining), fmtMin(g.limitMs()));
         if (sessionBudget > 0 && g.id.equals(sessionGroup)) {
-            line += " · сессия " + fmtMin(Math.max(0, sessionBudget - sessionUsed));
+            line += getString(R.string.status_session, fmtMin(Math.max(0, sessionBudget - sessionUsed)));
         }
         return line;
     }
@@ -555,7 +616,7 @@ public class LimitService extends Service {
         String main;
         StringBuilder all = new StringBuilder();
         if (groups.isEmpty()) {
-            main = "Нет включённых групп";
+            main = getString(R.string.status_none);
             all.append(main);
         } else {
             // В свёрнутом уведомлении — группа открытого приложения (или с активной сессией), иначе первая.
@@ -574,7 +635,7 @@ public class LimitService extends Service {
         String key = main + "|" + all;
         if (key.equals(lastStatus)) return;
         lastStatus = key;
-        String title = groups.size() > 1 ? "Tempus · групп: " + groups.size() : "Tempus";
+        String title = "Tempus";
         nm.notify(NOTIF_STATUS, statusNotif(title, main, all.toString()));
     }
 
@@ -611,6 +672,15 @@ public class LimitService extends Service {
     }
 
     // ---------- утилиты ----------
+
+    /** «Выбранные 5 минут в Instagram истекли»; для неровного времени («весь остаток») — с точным временем. */
+    private String sessionOverText(String label, long budget) {
+        if (budget % Usage.MIN == 0) {
+            int m = (int) (budget / Usage.MIN);
+            return getResources().getQuantityString(R.plurals.session_body, m, m, label);
+        }
+        return getString(R.string.session_body_time, label, fmtMin(budget));
+    }
 
     private String label(String pkg) {
         try {

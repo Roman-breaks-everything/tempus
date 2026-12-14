@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="am.hourlimit"
-    android:versionCode="21"
-    android:versionName="4.2">
+    android:versionCode="24"
+    android:versionName="4.5">
 
     <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="36" />
 
@@ -24,7 +24,8 @@
         android:label="Tempus"
         android:theme="@android:style/Theme.DeviceDefault.DayNight"
         android:debuggable="true"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@mipmap/ic_launcher"
+        android:localeConfig="@xml/locales_config">
 
         <activity
             android:name=".MainActivity"
@@ -34,6 +35,19 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <activity
+            android:name=".SettingsActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".GateActivity"
+            android:exported="false"
+            android:theme="@style/Gate"
+            android:launchMode="singleInstance"
+            android:taskAffinity="am.hourlimit.gate"
+            android:excludeFromRecents="true"
+            android:enableOnBackInvokedCallback="true" />
 
         <service
             android:name=".LimitService"

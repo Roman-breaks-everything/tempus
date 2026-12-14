@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Попап при входе -->
+    <string name="picker_body">Open for how long? %1$s: %2$s left.</string>
+    <string name="picker_min">%d min</string>
+    <string name="picker_all">All remaining — %s</string>
+    <string name="picker_skip">Don\'t open</string>
+
+    <!-- Экран блокировки -->
+    <string name="limit_title">Limit reached</string>
+    <string name="limit_body">%1$s will be available again at %2$s.</string>
+    <string name="session_title">Time\'s up</string>
+    <plurals name="session_body">
+        <item quantity="one">Your %1$d minute in %2$s is up.</item>
+        <item quantity="other">Your %1$d minutes in %2$s are up.</item>
+    </plurals>
+    <string name="session_body_time">Your %2$s in %1$s is up.</string>
+    <string name="close">Close</string>
+
+    <!-- Шторка -->
+    <string name="status_left">%1$s: %2$s of %3$s left</string>
+    <string name="status_session"> · session: %s left</string>
+    <string name="status_closed">%1$s: available at %2$s</string>
+    <string name="status_closed_plain">%1$s: limit reached</string>
+    <string name="status_none">No active limits</string>
+    <string name="status_starting">Starting…</string>
+    <string name="channel_status">Time left</string>
+    <string name="channel_warn">Limit alerts</string>
+
+    <!-- Предупреждения -->
+    <string name="warn_minute_title">1 minute left</string>
+    <string name="warn_minute_body">%s closes in a minute.</string>
+    <string name="warn_limit_body">%1$s: available at %2$s.</string>
+    <string name="warn_again_title">Limit restored</string>
+    <string name="warn_again_body">%1$s: %2$s available.</string>
+    <string name="guard_gap_title">Tempus was stopped</string>
+    <string name="guard_gap_body">HyperOS paused Tempus for %d s. To prevent this, turn on freeze protection in settings.</string>
+    <string name="guard_list_title">Tempus may get stopped</string>
+    <string name="guard_list_body">Tempus is no longer on the HyperOS allowlist. Turn on protection in settings, or connect the phone to a computer to add it back.</string>
+
+    <!-- Главный экран -->
+    <string name="main_running">Tempus is on. When you open an app from a group, it will ask how long to open it for.</string>
+    <string name="main_no_perms">Permissions missing.</string>
+    <string name="perm_usage">Usage access</string>
+    <string name="perm_overlay">Display over other apps</string>
+    <string name="tab_groups">Groups</string>
+    <string name="tab_stats">Stats</string>
+    <string name="settings">Settings</string>
+
+    <!-- Группы -->
+    <string name="group_minutes">%d min per hour</string>
+    <string name="group_no_apps">No apps selected</string>
+    <string name="group_apps">Apps</string>
+    <string name="group_rename">Rename</string>
+    <string name="group_delete">Delete</string>
+    <string name="group_add">Add group</string>
+    <string name="group_delete_title">Delete group “%s”?</string>
+    <string name="group_delete_body">Its limit and app list will be removed.</string>
+    <string name="group_name">Group name</string>
+    <string name="save">Save</string>
+    <string name="cancel">Cancel</string>
+    <string name="done">Done</string>
+    <string name="pick_apps">Choose apps</string>
+    <string name="pick_in_group">%1$s (in “%2$s”)</string>
+    <string name="default_group">Social</string>
+    <string name="new_group">Group %d</string>
+
+    <!-- Статистика -->
+    <string name="stats_no_access">No usage access.</string>
+    <string name="loading">Loading…</string>
+    <string name="stats_group">%1$s · %2$d min per hour</string>
+    <string name="stats_week">%s in 7 days</string>
+    <string name="col_time">Time</string>
+    <string name="col_opens">Opens</string>
+    <string name="col_blocks">Blocks</string>
+    <string name="col_skips">Skips</string>
+    <string name="today">Today</string>
+    <string name="yesterday">Yesterday</string>
+    <string name="total">Total</string>
+    <string name="stats_note">Opens: how many times the app was opened. Blocks: how many times Tempus closed it because of a limit. Skips: how many times “Don\'t open” was tapped.</string>
+    <string name="dur_hm">%1$d h %2$02d min</string>
+    <string name="dur_m">%d min</string>
+
+    <!-- Настройки -->
+    <string name="language">Language</string>
+    <string name="language_system">System</string>
+    <string name="guard">Freeze protection</string>
+    <string name="guard_yes">Tempus is on the HyperOS allowlist, no protection needed.</string>
+    <string name="guard_no">Tempus isn\'t on the HyperOS allowlist — turn on protection.</string>
+    <string name="guard_unknown">Not checked yet.</string>
+    <string name="guard_switch">Don\'t let the system stop Tempus</string>
+    <string name="guard_hint">Tempus keeps an invisible 1-pixel window on screen, so the system doesn\'t stop it. While protection is on, Android shows a notification that Tempus is displaying over other apps.</string>
+    <string name="about">About</string>
+    <string name="about_rolling">A limit applies to any 60 minutes in a row: time you spend becomes available again an hour later.</string>
+    <string name="about_icon">Icon: “Hourglass” (Lorc) and “Death Skull” (sbed), game-icons.net, CC BY 3.0.</string>
+    <string name="version">Version %s</string>
+</resources>

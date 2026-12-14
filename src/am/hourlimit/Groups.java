@@ -40,7 +40,7 @@ final class Groups {
         if (json == null) {
             Group g = new Group();
             g.id = "g1";
-            g.name = "Соцсети";
+            g.name = c.getString(R.string.default_group);
             g.minutes = Prefs.minutes(c);
             g.packages.addAll(Prefs.packages(c));
             List<Group> l = new ArrayList<>();

@@ -15,6 +15,7 @@ final class Usage {
     static final long HOUR = 60L * 60 * 1000;
     static final long MIN = 60_000L;
     static final long DAY = 24 * HOUR;
+    static final String GATE_CLASS = "am.hourlimit.GateActivity";
 
     /** Сырой разбор событий: что на экране сейчас и интервалы по каждому пакету. */
     static final class Raw {
@@ -38,6 +39,7 @@ final class Usage {
         UsageEvents.Event e = new UsageEvents.Event();
         Raw raw = new Raw();
         String fg = null;
+        String fgClass = null;   // какой экран (activity) пакета сейчас открыт
         long fgStart = 0;
         String lastPkg = null;
         while (events.hasNextEvent()) {
@@ -45,11 +47,14 @@ final class Usage {
             int type = e.getEventType();
             String pkg = e.getPackageName();
             long t = e.getTimeStamp();
+            // Свой прозрачный экран (попап/блокировка) не считаем ни заходом, ни приложением на экране.
+            if (GATE_CLASS.equals(e.getClassName())) continue;
             if (type == UsageEvents.Event.ACTIVITY_RESUMED) {
                 if (fg != null && !fg.equals(pkg)) {
                     close(raw, pkgs, fg, fgStart, t);
                     fg = null;
                 }
+                fgClass = e.getClassName();
                 if (fg == null) {
                     fg = pkg;
                     fgStart = t;
@@ -58,16 +63,20 @@ final class Usage {
                     }
                     lastPkg = pkg;
                 }
-            } else if (type == UsageEvents.Event.ACTIVITY_PAUSED
-                    || type == UsageEvents.Event.ACTIVITY_STOPPED) {
-                if (pkg.equals(fg)) {
+            } else if (type == UsageEvents.Event.ACTIVITY_PAUSED) {
+                // Уход засчитываем только по паузе именно открытого сейчас экрана.
+                // ACTIVITY_STOPPED не учитываем: при переходе внутри приложения «остановка»
+                // старого экрана приходит уже после открытия нового (в т.ч. того же класса).
+                if (pkg.equals(fg) && (fgClass == null || fgClass.equals(e.getClassName()))) {
                     close(raw, pkgs, fg, fgStart, t);
                     fg = null;
+                    fgClass = null;
                 }
             } else if (type == UsageEvents.Event.SCREEN_NON_INTERACTIVE
                     || type == UsageEvents.Event.DEVICE_SHUTDOWN) {
                 if (fg != null) close(raw, pkgs, fg, fgStart, t);
                 fg = null;
+                fgClass = null;
                 lastPkg = null;
             }
         }
