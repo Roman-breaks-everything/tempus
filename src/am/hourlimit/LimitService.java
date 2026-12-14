@@ -80,6 +80,7 @@ public class LimitService extends Service {
     private static final long EMPTY = 5_000;
     private static final long BLOCK_HOLD = 15_000;
     private long lastRemaining = Long.MAX_VALUE;
+    private final Usage.Day day = new Usage.Day();
     private String lastFg = "";
 
     private final Runnable tick = new Runnable() {
@@ -175,25 +176,41 @@ public class LimitService extends Service {
     @Override public IBinder onBind(Intent intent) { return null; }
 
     // Время на попапе выбора хранится в files/excluded.txt ("начало конец" в мс), чтобы пережить перезапуск.
+    // Храним с полуночи (но не меньше 2 часов) — для часового и дневного лимита.
     private java.io.File excludedFile() {
-        return new java.io.File(getFilesDir(), "excluded.txt");
+        return excludedFile(this);
     }
 
-    private void loadExcluded() {
-        excluded.clear();
-        long cutoff = System.currentTimeMillis() - 2 * Usage.HOUR;
-        try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.FileReader(excludedFile()))) {
+    private static java.io.File excludedFile(Context c) {
+        return new java.io.File(c.getFilesDir(), "excluded.txt");
+    }
+
+    static long excludedKeepFrom(long now) {
+        return Math.min(now - 2 * Usage.HOUR, Usage.dayStarts(1)[0]);
+    }
+
+    /** Интервалы попапа из файла; читает и главный экран. */
+    static java.util.List<long[]> readExcluded(Context c) {
+        java.util.List<long[]> out = new java.util.ArrayList<>();
+        long cutoff = excludedKeepFrom(System.currentTimeMillis());
+        try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.FileReader(excludedFile(c)))) {
             String line;
             while ((line = r.readLine()) != null) {
                 String[] p = line.trim().split(" ");
                 if (p.length != 2) continue;
                 long a = Long.parseLong(p[0]), b = Long.parseLong(p[1]);
-                if (b >= cutoff && b > a) excluded.add(new long[]{a, b});
+                if (b >= cutoff && b > a) out.add(new long[]{a, b});
             }
         } catch (java.io.FileNotFoundException ignored) {
         } catch (Exception e) {
             FileLog.e("load excluded failed", e);
         }
+        return out;
+    }
+
+    private void loadExcluded() {
+        excluded.clear();
+        excluded.addAll(readExcluded(this));
     }
 
     private void saveExcluded() {
@@ -285,10 +302,12 @@ public class LimitService extends Service {
         java.util.Set<String> all = Groups.allPackages(groups);
 
         // Время на попапе выбора не засчитывается: закрытые интервалы + текущий, если попап открыт.
-        if (excluded.removeIf(x -> x[1] < now - 2 * Usage.HOUR)) saveExcluded();
+        long keepFrom = excludedKeepFrom(now);
+        if (excluded.removeIf(x -> x[1] < keepFrom)) saveExcluded();
         java.util.List<long[]> ex = new java.util.ArrayList<>(excluded);
         if ("picker".equals(overlayKind) && pickerShownAt > 0) ex.add(new long[]{pickerShownAt, now});
-        Usage.Raw raw = Usage.scan(usm, now - 2 * Usage.HOUR, now, all);
+        day.refresh(usm, now, all);
+        Usage.Raw raw = Usage.scan(usm, day.scanFrom(now), now, all);
         String fg = raw.foreground;
         // Под попапом приложение на паузе и в событиях его нет — считаем, что человек всё ещё в нём.
         boolean fgReal = fg != null;
@@ -300,7 +319,7 @@ public class LimitService extends Service {
         Usage.Result r = null;
         java.util.Map<String, Usage.Result> results = new java.util.LinkedHashMap<>();
         for (Groups.Group g : groups) {
-            Usage.Result gr = Usage.forGroup(raw, g.packages, g.limitMs(), ex, now);
+            Usage.Result gr = Usage.forGroup(raw, g.packages, g.limitMs(), g.dailyLimitMs(), ex, now, day);
             results.put(g.id, gr);
             // «Снова можно» — когда в исчерпанной группе снова есть хотя бы минута.
             boolean exh = gr.remaining < EMPTY;
@@ -352,13 +371,17 @@ public class LimitService extends Service {
         if (r.remaining < EMPTY) {
             endSession();
             String again = fmtTime(r.availableAt);
+            String title = getString(r.dayExhausted ? R.string.limit_day_title : R.string.limit_title);
+            String body = r.dayExhausted ? getString(R.string.limit_day_body, fgGroup.name)
+                    : getString(R.string.limit_body, fgGroup.name, again);
             if (!fg.equals(sentHomeFor)) {
-                warn(getString(R.string.limit_title), getString(R.string.warn_limit_body, fgGroup.name, again));
+                warn(title, r.dayExhausted ? getString(R.string.warn_limit_day_body, fgGroup.name)
+                        : getString(R.string.warn_limit_body, fgGroup.name, again));
                 Stats.add(this, fg, Stats.BLOCK);
             }
             // Сначала на рабочий стол, потом экран блокировки — чтобы он оказался поверх.
             sendHomeOnce(fg);
-            showBlocked(getString(R.string.limit_title), getString(R.string.limit_body, fgGroup.name, again), reopenGate);
+            showBlocked(title, body, reopenGate);
             return;
         }
         if (sessionBudget == 0) {
@@ -602,9 +625,13 @@ public class LimitService extends Service {
     /** Строка одной группы для шторки. */
     private String groupLine(Groups.Group g, Usage.Result r) {
         String line = r.remaining < EMPTY
-                ? (r.availableAt > 0 ? getString(R.string.status_closed, g.name, fmtTime(r.availableAt))
+                ? (r.dayExhausted ? getString(R.string.status_closed_day, g.name)
+                        : r.availableAt > 0 ? getString(R.string.status_closed, g.name, fmtTime(r.availableAt))
                         : getString(R.string.status_closed_plain, g.name))
-                : getString(R.string.status_left, g.name, fmtMin(r.remaining), fmtMin(g.limitMs()));
+                : getString(R.string.status_left, g.name, fmtMin(r.hourRemaining), fmtMin(g.limitMs()));
+        if (r.remaining >= EMPTY && g.dailyMinutes > 0) {
+            line += getString(R.string.status_day, fmtMin(r.dayRemaining));
+        }
         if (sessionBudget > 0 && g.id.equals(sessionGroup)) {
             line += getString(R.string.status_session, fmtMin(Math.max(0, sessionBudget - sessionUsed)));
         }
@@ -696,8 +723,10 @@ public class LimitService extends Service {
         return false;
     }
 
+    /** 4:12, а от часа — 1:05:00. */
     static String fmtMin(long ms) {
         long s = Math.max(0, ms) / 1000;
+        if (s >= 3600) return String.format(Locale.US, "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60);
         return String.format(Locale.US, "%d:%02d", s / 60, s % 60);
     }
 

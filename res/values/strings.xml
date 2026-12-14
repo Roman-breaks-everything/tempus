@@ -94,4 +94,15 @@
     <string name="about_rolling">A limit applies to any 60 minutes in a row: time you spend becomes available again an hour later.</string>
     <string name="about_icon">Icon: “Hourglass” (Lorc) and “Death Skull” (sbed), game-icons.net, CC BY 3.0.</string>
     <string name="version">Version %s</string>
+
+    <!-- Дневной лимит -->
+    <string name="limit_day_title">Daily limit reached</string>
+    <string name="limit_day_body">%1$s will be available again tomorrow.</string>
+    <string name="warn_limit_day_body">%1$s: available tomorrow.</string>
+    <string name="status_closed_day">%1$s: available tomorrow</string>
+    <string name="status_day"> · %s left today</string>
+    <string name="daily_switch">Daily limit</string>
+    <string name="daily_amount">%s per day</string>
+    <string name="group_left_hour">This hour: %1$s of %2$s left</string>
+    <string name="group_left_day">Today: %1$s of %2$s left</string>
 </resources>

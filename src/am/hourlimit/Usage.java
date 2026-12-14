@@ -26,8 +26,39 @@ final class Usage {
 
     static final class Result {
         long used;          // мс группы за последний час
-        long remaining;     // мс до лимита группы (не меньше 0)
+        long remaining;     // мс до ближайшего лимита группы: часового или дневного (не меньше 0)
         long availableAt;   // когда снова будет хотя бы минута; 0 — уже есть
+        long hourRemaining; // мс до часового лимита
+        long dayUsed;       // мс группы с полуночи
+        long dayRemaining = Long.MAX_VALUE; // мс до дневного лимита; MAX — дневного лимита нет
+        boolean dayExhausted;               // упёрлись в дневной лимит
+    }
+
+    /**
+     * Дневной учёт. Время с полуночи до cutoff считается редко (раз в 10 минут) и хранится здесь,
+     * свежая часть после cutoff берётся из ежесекундного прохода.
+     */
+    static final class Day {
+        long dayStart, cutoff, computedAt;
+        String pkgsKey = "";
+        Raw before = new Raw();
+
+        /** Пересчитать кэш, если сменились сутки, набор приложений или прошло 10 минут. */
+        void refresh(UsageStatsManager usm, long now, Set<String> pkgs) {
+            long ds = dayStarts(1)[0];
+            String key = pkgs.toString();
+            if (ds == dayStart && key.equals(pkgsKey) && now - computedAt < 10 * MIN) return;
+            dayStart = ds;
+            pkgsKey = key;
+            computedAt = now;
+            cutoff = Math.max(ds, now - 2 * HOUR);
+            before = cutoff > ds ? scan(usm, ds, cutoff, pkgs) : new Raw();
+        }
+
+        /** С какого момента делать ежесекундный проход: не позже cutoff и не позже чем за 2 часа. */
+        long scanFrom(long now) {
+            return Math.min(now - 2 * HOUR, cutoff > dayStart ? cutoff : now - 2 * HOUR);
+        }
     }
 
     /**
@@ -85,8 +116,51 @@ final class Usage {
         return raw;
     }
 
-    /** Скользящий час для группы. excluded — интервалы, которые не засчитываются (время на попапе). */
-    static Result forGroup(Raw raw, Set<String> pkgs, long limit, List<long[]> excluded, long now) {
+    /**
+     * Скользящий час и (если dailyLimit > 0) дневной лимит группы.
+     * excluded — интервалы, которые не засчитываются (время на попапе); day может быть null — тогда
+     * дневное время считается только по raw (raw должен начинаться с полуночи).
+     */
+    static Result forGroup(Raw raw, Set<String> pkgs, long limit, long dailyLimit, List<long[]> excluded,
+                           long now, Day day) {
+        Result r = forHour(raw, pkgs, limit, excluded, now);
+        r.hourRemaining = r.remaining;
+        long dayStart = day != null ? day.dayStart : dayStarts(1)[0];
+        long split = day != null ? Math.max(day.cutoff, dayStart) : dayStart;
+        long used = 0;
+        if (day != null) used += sumClipped(day.before, pkgs, dayStart, split, null);
+        used += sumClipped(raw, pkgs, split, now, excluded);
+        r.dayUsed = used;
+        if (dailyLimit > 0) {
+            r.dayRemaining = Math.max(0, dailyLimit - used);
+            if (r.dayRemaining < r.remaining) r.remaining = r.dayRemaining;
+            if (r.dayRemaining < MIN) {
+                r.dayExhausted = true;
+                r.availableAt = dayStart + DAY; // завтра в полночь
+            }
+        }
+        return r;
+    }
+
+    private static long sumClipped(Raw raw, Set<String> pkgs, long from, long to, List<long[]> excluded) {
+        if (to <= from) return 0;
+        List<long[]> iv = new ArrayList<>();
+        for (String p : pkgs) {
+            List<long[]> l = raw.byPkg.get(p);
+            if (l == null) continue;
+            for (long[] x : l) {
+                long a = Math.max(x[0], from), b = Math.min(x[1], to);
+                if (b > a) iv.add(new long[]{a, b});
+            }
+        }
+        iv = subtract(iv, excluded);
+        long sum = 0;
+        for (long[] x : iv) sum += x[1] - x[0];
+        return sum;
+    }
+
+    /** Скользящий час для группы. */
+    private static Result forHour(Raw raw, Set<String> pkgs, long limit, List<long[]> excluded, long now) {
         long ws = now - HOUR;
         List<long[]> iv = new ArrayList<>();
         for (String p : pkgs) {

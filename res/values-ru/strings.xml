@@ -96,4 +96,15 @@
     <string name="about_rolling">Лимит действует на любые 60 минут подряд: потраченное время снова становится доступным через час.</string>
     <string name="about_icon">Иконка: «Hourglass» (Lorc) и «Death Skull» (sbed), game-icons.net, CC BY 3.0.</string>
     <string name="version">Версия %s</string>
+
+    <!-- Дневной лимит -->
+    <string name="limit_day_title">Дневной лимит израсходован</string>
+    <string name="limit_day_body">Группа «%1$s» снова будет доступна завтра.</string>
+    <string name="warn_limit_day_body">%1$s: доступно завтра.</string>
+    <string name="status_closed_day">%1$s: доступно завтра</string>
+    <string name="status_day"> · за день ещё %s</string>
+    <string name="daily_switch">Лимит в день</string>
+    <string name="daily_amount">%s в день</string>
+    <string name="group_left_hour">В этом часе осталось %1$s из %2$s</string>
+    <string name="group_left_day">Сегодня осталось %1$s из %2$s</string>
 </resources>

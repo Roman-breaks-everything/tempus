@@ -135,7 +135,8 @@ public class MainActivity extends Activity {
 
     private void renderGroups() {
         List<Groups.Group> groups = Groups.load(this);
-        for (Groups.Group g : groups) content.addView(groupCard(g));
+        Map<String, Usage.Result> res = groupUsage(groups);
+        for (Groups.Group g : groups) content.addView(groupCard(g, res.get(g.id)));
         Button add = ui.button(getString(R.string.group_add), UI.TONAL, v -> {
             List<Groups.Group> gs = Groups.load(this);
             Groups.Group g = new Groups.Group();
@@ -149,7 +150,22 @@ public class MainActivity extends Activity {
         content.addView(add, UI.wrap(ui.dp(16)));
     }
 
-    private View groupCard(Groups.Group g) {
+    /** Остатки по группам на сейчас: час и день. Пусто, если нет доступа к истории использования. */
+    private Map<String, Usage.Result> groupUsage(List<Groups.Group> groups) {
+        Map<String, Usage.Result> out = new HashMap<>();
+        if (!hasUsageAccess()) return out;
+        long now = System.currentTimeMillis();
+        UsageStatsManager usm = (UsageStatsManager) getSystemService(USAGE_STATS_SERVICE);
+        Usage.Raw raw = Usage.scan(usm, Math.min(Usage.dayStarts(1)[0], now - 2 * Usage.HOUR), now,
+                Groups.allPackages(groups));
+        List<long[]> ex = LimitService.readExcluded(this);
+        for (Groups.Group g : groups) {
+            out.put(g.id, Usage.forGroup(raw, g.packages, g.limitMs(), g.dailyLimitMs(), ex, now, null));
+        }
+        return out;
+    }
+
+    private View groupCard(Groups.Group g, Usage.Result r) {
         LinearLayout card = ui.card();
 
         LinearLayout head = new LinearLayout(this);
@@ -177,9 +193,55 @@ public class MainActivity extends Activity {
             @Override public void onStopTrackingTouch(SeekBar s) {
                 int m = s.getProgress() + 1;
                 update(g.id, x -> x.minutes = m);
+                render();
             }
         });
         card.addView(seek);
+
+        // Дневной лимит: шаг 15 минут, до 8 часов.
+        Switch daily = new Switch(this);
+        daily.setText(getString(R.string.daily_switch));
+        ui.style(daily);
+        daily.setChecked(g.dailyMinutes > 0);
+        card.addView(daily, UI.full(ui.dp(4)));
+        TextView dayText = ui.text("", UI.BODY_L, false, ui.onSurface);
+        SeekBar daySeek = new SeekBar(this);
+        ui.style(daySeek);
+        daySeek.setMax(31);
+        int dm = g.dailyMinutes > 0 ? g.dailyMinutes : 60;
+        daySeek.setProgress(Math.max(0, Math.min(31, dm / 15 - 1)));
+        daySeek.setPadding(ui.dp(4), ui.dp(12), ui.dp(4), ui.dp(12));
+        dayText.setText(getString(R.string.daily_amount, fmtDur(dm * Usage.MIN)));
+        daySeek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar s, int p, boolean user) {
+                dayText.setText(getString(R.string.daily_amount, fmtDur((p + 1) * 15 * Usage.MIN)));
+            }
+            @Override public void onStartTrackingTouch(SeekBar s) {}
+            @Override public void onStopTrackingTouch(SeekBar s) {
+                int m = (s.getProgress() + 1) * 15;
+                update(g.id, x -> x.dailyMinutes = m);
+                render();
+            }
+        });
+        dayText.setVisibility(g.dailyMinutes > 0 ? View.VISIBLE : View.GONE);
+        daySeek.setVisibility(g.dailyMinutes > 0 ? View.VISIBLE : View.GONE);
+        daily.setOnCheckedChangeListener((v, c) -> {
+            int m = c ? (daySeek.getProgress() + 1) * 15 : 0;
+            update(g.id, x -> x.dailyMinutes = m);
+            render();
+        });
+        card.addView(dayText, UI.full(ui.dp(4)));
+        card.addView(daySeek);
+
+        // Сколько осталось сейчас.
+        if (r != null) {
+            card.addView(ui.text(getString(R.string.group_left_hour, LimitService.fmtMin(r.hourRemaining),
+                    LimitService.fmtMin(g.limitMs())), UI.BODY_M, false, ui.onSurface), UI.full(ui.dp(4)));
+            if (g.dailyMinutes > 0) {
+                card.addView(ui.text(getString(R.string.group_left_day, LimitService.fmtMin(r.dayRemaining),
+                        LimitService.fmtMin(g.dailyLimitMs())), UI.BODY_M, false, ui.onSurface), UI.full(ui.dp(2)));
+            }
+        }
 
         StringBuilder apps = new StringBuilder();
         for (String p : g.packages) {

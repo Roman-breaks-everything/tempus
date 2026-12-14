@@ -17,11 +17,16 @@ final class Groups {
         String id;
         String name;
         int minutes;
+        int dailyMinutes;          // дневной лимит; 0 — выключен
         boolean enabled = true;
         Set<String> packages = new LinkedHashSet<>();
 
         long limitMs() {
             return minutes * Usage.MIN;
+        }
+
+        long dailyLimitMs() {
+            return dailyMinutes * Usage.MIN;
         }
     }
 
@@ -56,8 +61,9 @@ final class Groups {
                 JSONObject o = a.getJSONObject(i);
                 Group g = new Group();
                 g.id = o.getString("id");
-                g.name = o.optString("name", "Группа");
+                g.name = o.optString("name", "Group");
                 g.minutes = o.optInt("minutes", 5);
+                g.dailyMinutes = o.optInt("daily", 0);
                 g.enabled = o.optBoolean("enabled", true);
                 JSONArray p = o.optJSONArray("packages");
                 if (p != null) for (int j = 0; j < p.length(); j++) g.packages.add(p.getString(j));
@@ -79,6 +85,7 @@ final class Groups {
                 o.put("id", g.id);
                 o.put("name", g.name);
                 o.put("minutes", g.minutes);
+                o.put("daily", g.dailyMinutes);
                 o.put("enabled", g.enabled);
                 JSONArray p = new JSONArray();
                 for (String s : g.packages) p.put(s);
@@ -116,6 +123,7 @@ final class Groups {
             n.id = g.id;
             n.name = g.name;
             n.minutes = g.minutes;
+            n.dailyMinutes = g.dailyMinutes;
             n.enabled = g.enabled;
             n.packages = new LinkedHashSet<>(g.packages);
             out.add(n);
