@@ -39,7 +39,7 @@
     <string name="guard_list_body">Tempus is no longer on the HyperOS allowlist. Turn on protection in settings, or connect the phone to a computer to add it back.</string>
 
     <!-- Главный экран -->
-    <string name="main_running">Tempus is on. When you open an app from a group, it will ask how long to open it for.</string>
+    <string name="main_running">When you open an app from a group, Tempus will ask how long to open it for.</string>
     <string name="main_no_perms">Permissions missing.</string>
     <string name="perm_usage">Usage access</string>
     <string name="perm_overlay">Display over other apps</string>
@@ -105,4 +105,7 @@
     <string name="daily_amount">%s per day</string>
     <string name="group_left_hour">This hour: %1$s of %2$s left</string>
     <string name="group_left_day">Today: %1$s of %2$s left</string>
+    <string name="stats_by_day">By day</string>
+    <string name="stats_by_hour">By hour · %s</string>
+    <string name="stats_apps">Apps · %s</string>
 </resources>

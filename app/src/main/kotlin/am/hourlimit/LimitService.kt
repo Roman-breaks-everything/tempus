@@ -1,0 +1,622 @@
+package am.hourlimit
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.app.usage.UsageStatsManager
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.ServiceInfo
+import android.content.res.Configuration
+import android.graphics.PixelFormat
+import android.os.Handler
+import android.os.IBinder
+import android.os.Looper
+import android.os.PowerManager
+import android.provider.Settings
+import android.view.Gravity
+import android.view.View
+import android.view.WindowManager
+import androidx.compose.runtime.mutableStateOf
+import java.io.File
+
+/** Что показывает прозрачный экран GateActivity. */
+sealed interface GateUi {
+    data class Picker(val label: String, val group: String, val remaining: Long) : GateUi
+    data class Blocked(val head: String, val body: String) : GateUi
+}
+
+/** Общее состояние экрана GateActivity: его меняет сервис, экран только рисует. */
+object Gate {
+    val ui = mutableStateOf<GateUi?>(null)
+}
+
+/** Сторож: раз в секунду смотрит, что на экране, и показывает попап или блокировку. */
+class LimitService : Service() {
+    companion object {
+        const val TAG = "HourLimit"
+        private const val CH_STATUS = "status"
+        private const val CH_WARN = "warn"
+        private const val NOTIF_STATUS = 1
+        private const val NOTIF_WARN = 2
+        private const val NOTIF_GUARD = 3
+        private const val FREEZE_GAP = 15_000L
+        private const val TICK = 1000L
+        private const val SESSION_GRACE = 30_000L
+        private const val EMPTY = 5_000L
+        private const val BLOCK_HOLD = 15_000L
+        val CHOICES = intArrayOf(1, 2, 5, 10, 15, 30)
+
+        @Volatile var instance: LimitService? = null
+
+        fun start(c: Context) {
+            c.startForegroundService(Intent(c, LimitService::class.java))
+        }
+
+        // Время на попапе выбора хранится в files/excluded.txt ("начало конец" в мс), чтобы пережить перезапуск.
+        // Храним с полуночи (но не меньше 2 часов) — для часового и дневного лимита.
+        private fun excludedFile(c: Context) = File(c.filesDir, "excluded.txt")
+
+        fun excludedKeepFrom(now: Long) = minOf(now - 2 * Usage.HOUR, Usage.dayStarts(1)[0])
+
+        /** Интервалы попапа из файла; читает и главный экран. */
+        fun readExcluded(c: Context): MutableList<LongArray> {
+            val out = ArrayList<LongArray>()
+            val cutoff = excludedKeepFrom(System.currentTimeMillis())
+            val f = excludedFile(c)
+            if (!f.exists()) return out
+            try {
+                f.forEachLine { line ->
+                    val p = line.trim().split(" ")
+                    if (p.size != 2) return@forEachLine
+                    val a = p[0].toLongOrNull() ?: return@forEachLine
+                    val b = p[1].toLongOrNull() ?: return@forEachLine
+                    if (b >= cutoff && b > a) out.add(longArrayOf(a, b))
+                }
+            } catch (e: Exception) {
+                FileLog.e("load excluded failed", e)
+            }
+            return out
+        }
+    }
+
+    private val handler = Handler(Looper.getMainLooper())
+    private lateinit var usm: UsageStatsManager
+    private lateinit var wm: WindowManager
+    private lateinit var nm: NotificationManager
+
+    // Прозрачный экран (GateActivity): что показываем — null, "picker" или "blocked".
+    private var overlayKind: String? = null
+    private var gate: GateActivity? = null
+    private var gateShown = false             // экран сейчас на переднем плане
+    private var gateRequestedAt = 0L
+
+    // Сессия.
+    private var sessionBudget = 0L            // мс, выбранные в попапе; 0 — сессии нет
+    private var sessionUsed = 0L              // мс в ограниченных приложениях в этой сессии
+    private var lastLimitedSeen = 0L          // когда в последний раз видели ограниченное приложение
+    private var lastTick = 0L
+    private var warnedMinute = false
+    private var lastStatus = ""
+    private var sentHomeFor: String? = null
+    private var lastBeat = 0L
+    private var sessionGroup: String? = null
+    private var sessionGroupPending: String? = null
+    private var pickerPkg: String? = null
+    private val exhaustedGroups = HashSet<String>()
+    private var blockedUntil = 0L
+    private var pickerShownAt = 0L
+    private val excluded = ArrayList<LongArray>()
+    private var homePkg: String? = null
+    private var lastRemaining = Long.MAX_VALUE
+    private var lastFg = ""
+    private val day = Usage.Day()
+
+    // Защита от заморозки.
+    private var lastAllowCheck = 0L
+    private var allowWarned = false
+    private var lastScreenOn = false
+    private var keepAlive: View? = null       // невидимое окно 1x1: HyperOS не замораживает приложения с видимым окном
+    private var paused = false
+
+    private val tick = object : Runnable {
+        override fun run() {
+            try {
+                check()
+            } catch (t: Throwable) {
+                FileLog.e("check failed", t)
+            }
+            // При выключенном экране проверки не нужны: открыть приложение нельзя. Продолжим по SCREEN_ON.
+            if (!getSystemService(PowerManager::class.java).isInteractive) {
+                if (!paused) {
+                    paused = true
+                    FileLog.w("paused: screen off")
+                }
+                return
+            }
+            handler.postDelayed(this, TICK)
+        }
+    }
+
+    private val screenReceiver = object : BroadcastReceiver() {
+        override fun onReceive(c: Context, i: Intent) {
+            if (i.action == Intent.ACTION_SCREEN_ON || i.action == Intent.ACTION_USER_PRESENT) {
+                if (paused) FileLog.w("resumed: ${i.action}")
+                paused = false
+                lastTick = System.currentTimeMillis() // пауза — не провал заморозки
+                handler.removeCallbacks(tick)
+                handler.post(tick)
+            }
+        }
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        instance = this
+        FileLog.init(this)
+        usm = getSystemService(USAGE_STATS_SERVICE) as UsageStatsManager
+        wm = getSystemService(WINDOW_SERVICE) as WindowManager
+        nm = getSystemService(NotificationManager::class.java)
+        createChannels()
+        startForeground(NOTIF_STATUS, statusNotif("Tempus", getString(R.string.status_starting), ""),
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+        lastTick = System.currentTimeMillis()
+        syncKeepAlive()
+        excluded.addAll(readExcluded(this))
+        registerReceiver(screenReceiver, IntentFilter(Intent.ACTION_SCREEN_ON).apply { addAction(Intent.ACTION_USER_PRESENT) })
+        FileLog.w("service created, excluded intervals: ${excluded.size}")
+    }
+
+    /** Каналы уведомлений; повторный вызов обновляет их названия после смены языка. */
+    private fun createChannels() {
+        nm.createNotificationChannel(NotificationChannel(CH_STATUS, getString(R.string.channel_status), NotificationManager.IMPORTANCE_LOW))
+        nm.createNotificationChannel(NotificationChannel(CH_WARN, getString(R.string.channel_warn), NotificationManager.IMPORTANCE_HIGH))
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        createChannels()
+        lastStatus = "" // перерисовать шторку на новом языке
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        handler.removeCallbacks(tick)
+        handler.post(tick)
+        return START_STICKY
+    }
+
+    override fun onDestroy() {
+        handler.removeCallbacks(tick)
+        try { unregisterReceiver(screenReceiver) } catch (_: Throwable) {}
+        hideOverlay()
+        keepAlive?.let { try { wm.removeView(it) } catch (_: Throwable) {} }
+        keepAlive = null
+        FileLog.w("service destroyed")
+        if (instance === this) instance = null
+        super.onDestroy()
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    private fun saveExcluded() {
+        try {
+            File(filesDir, "excluded.txt").writeText(excluded.joinToString("") { "${it[0]} ${it[1]}\n" })
+        } catch (e: Exception) {
+            FileLog.e("save excluded failed", e)
+        }
+    }
+
+    // ---------- защита от заморозки ----------
+
+    /** Держит окно-страховку в соответствии с переключателем в настройках. */
+    private fun syncKeepAlive() {
+        val want = Prefs.keepAliveWindow(this)
+        if (want && keepAlive == null) addKeepAlive()
+        if (!want && keepAlive != null) {
+            try { wm.removeView(keepAlive) } catch (_: Throwable) {}
+            keepAlive = null
+            FileLog.w("keepalive window removed")
+        }
+    }
+
+    private fun addKeepAlive() {
+        if (keepAlive != null || !Settings.canDrawOverlays(this)) return
+        val v = View(this)
+        val p = WindowManager.LayoutParams(1, 1, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.TRANSLUCENT)
+        p.gravity = Gravity.TOP or Gravity.START
+        try {
+            wm.addView(v, p)
+            keepAlive = v
+            FileLog.w("keepalive window added")
+        } catch (t: Throwable) {
+            FileLog.e("keepalive add failed", t)
+        }
+    }
+
+    /** Проверка защиты: есть ли Tempus в списке HyperOS и не было ли провалов в работе. */
+    private fun checkFreezeGuard(now: Long, gap: Long) {
+        val screenOn = getSystemService(PowerManager::class.java).isInteractive
+        if (gap > FREEZE_GAP && screenOn && lastScreenOn && keepAlive == null) {
+            FileLog.w("freeze gap detected: $gap ms")
+            warnGuard(getString(R.string.guard_gap_title), getString(R.string.guard_gap_body, (gap / 1000).toInt()))
+        }
+        lastScreenOn = screenOn
+        if (now - lastAllowCheck < 60_000) return
+        lastAllowCheck = now
+        val inList = Prefs.inGameAllowlist(this)
+        Prefs.setAllowlistState(this, inList)
+        if (inList == false && keepAlive == null && !allowWarned) {
+            allowWarned = true
+            FileLog.w("not in game allowlist")
+            warnGuard(getString(R.string.guard_list_title), getString(R.string.guard_list_body))
+        } else if (inList == true) {
+            allowWarned = false
+        }
+    }
+
+    private fun warnGuard(title: String, text: String) {
+        FileLog.w("guard: $text")
+        nm.notify(NOTIF_GUARD, Notification.Builder(this, CH_WARN)
+            .setSmallIcon(R.drawable.ic_stat)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setStyle(Notification.BigTextStyle().bigText(text))
+            .setContentIntent(openApp())
+            .setAutoCancel(true)
+            .build())
+    }
+
+    // ---------- основной цикл ----------
+
+    private fun check() {
+        val now = System.currentTimeMillis()
+        val gap = now - lastTick
+        val dt = gap.coerceIn(0, 5000)
+        lastTick = now
+        syncKeepAlive()
+        checkFreezeGuard(now, gap)
+
+        val groups = Groups.load(this).filter { it.enabled && it.packages.isNotEmpty() }
+        val all = Groups.allPackages(groups)
+
+        // Время на попапе выбора не засчитывается: закрытые интервалы + текущий, если попап открыт.
+        val keepFrom = excludedKeepFrom(now)
+        if (excluded.removeAll { it[1] < keepFrom }) saveExcluded()
+        val ex = ArrayList(excluded)
+        if (overlayKind == "picker" && pickerShownAt > 0) ex.add(longArrayOf(pickerShownAt, now))
+        day.refresh(usm, now, all)
+        val raw = Usage.scan(usm, day.scanFrom(now), now, all)
+        var fg = raw.foreground
+        // Под попапом приложение на паузе и в событиях его нет — считаем, что человек всё ещё в нём.
+        val fgReal = fg != null
+        if (fg == null && overlayKind == "picker" && pickerPkg != null) fg = pickerPkg
+        // Приложение оказалось поверх нашего экрана (например, через недавние) — показать экран заново.
+        val reopenGate = fgReal && overlayKind != null && !gateShown && now - gateRequestedAt > 2000
+
+        var fgGroup: Group? = null
+        var r: Usage.Result? = null
+        val results = LinkedHashMap<String, Usage.Result>()
+        for (g in groups) {
+            val gr = Usage.forGroup(raw, g.packages, g.limitMs, g.dailyLimitMs, ex, now, day)
+            results[g.id] = gr
+            // «Лимит восстановлен» — когда в исчерпанной группе снова есть хотя бы минута.
+            if (gr.remaining < EMPTY) exhaustedGroups.add(g.id)
+            else if (gr.remaining >= Usage.MIN && exhaustedGroups.remove(g.id)) {
+                warn(getString(R.string.warn_again_title), getString(R.string.warn_again_body, g.name, Fmt.min(gr.remaining)))
+            }
+            if (fg != null && fg in g.packages) {
+                fgGroup = g
+                r = gr
+            }
+        }
+
+        // Сессия привязана к группе: сброс после ухода из группы дольше SESSION_GRACE или при входе в другую группу.
+        if (fgGroup != null) {
+            if (sessionBudget > 0 && fgGroup.id != sessionGroup) {
+                FileLog.w("session reset: switched to group ${fgGroup.id}")
+                endSession()
+            }
+            lastLimitedSeen = now
+            if (sessionBudget > 0 && overlayKind != "picker") sessionUsed += dt
+        } else if (sessionBudget > 0 && now - lastLimitedSeen > SESSION_GRACE) {
+            FileLog.w("session reset after leaving")
+            endSession()
+        }
+
+        updateStatus(groups, results, fgGroup)
+        if (r != null) lastRemaining = r.remaining
+        if (now - lastBeat > 15_000 || fg.toString() != lastFg) {
+            lastBeat = now
+            lastFg = fg.toString()
+            FileLog.w("tick fg=$fg group=${fgGroup?.id ?: "-"}" +
+                (if (r == null) "" else " used=${Fmt.min(r.used)} rem=${Fmt.min(r.remaining)}") +
+                " session=${Fmt.min(sessionBudget)}/${Fmt.min(sessionUsed)} overlay=$overlayKind")
+        }
+
+        if (fgGroup == null || r == null || fg == null) {
+            sentHomeFor = null
+            // Экран блокировки остаётся на рабочем столе, пока не нажмут «Закрыть» (не дольше BLOCK_HOLD),
+            // но сразу уходит, если человек открыл другое приложение.
+            val holdBlocked = overlayKind == "blocked" && now < blockedUntil && (fg == null || fg == homePackage())
+            if (!holdBlocked) hideOverlay()
+            return
+        }
+
+        val label = label(fg)
+        if (r.remaining < EMPTY) {
+            endSession()
+            val again = Fmt.time(r.availableAt)
+            val title = getString(if (r.dayExhausted) R.string.limit_day_title else R.string.limit_title)
+            val body = if (r.dayExhausted) getString(R.string.limit_day_body, fgGroup.name)
+            else getString(R.string.limit_body, fgGroup.name, again)
+            if (fg != sentHomeFor) {
+                warn(title, if (r.dayExhausted) getString(R.string.warn_limit_day_body, fgGroup.name)
+                else getString(R.string.warn_limit_body, fgGroup.name, again))
+                Stats.add(this, fg, Stats.BLOCK)
+            }
+            // Сначала на рабочий стол, потом экран блокировки — чтобы он оказался поверх.
+            sendHomeOnce(fg)
+            showBlocked(title, body, reopenGate)
+            return
+        }
+        if (sessionBudget == 0L) {
+            pickerPkg = fg
+            showPicker(label, fgGroup.name, r.remaining, reopenGate)
+            if (overlayKind == "picker") sessionGroupPending = fgGroup.id
+            return
+        }
+        val sessionLeft = sessionBudget - sessionUsed
+        if (sessionLeft <= 0) {
+            FileLog.w("session over in $fg")
+            val over = sessionOverText(label, sessionBudget)
+            endSession()
+            warn(getString(R.string.session_title), over)
+            if (fg != sentHomeFor) Stats.add(this, fg, Stats.BLOCK)
+            sendHomeOnce(fg)
+            showBlocked(getString(R.string.session_title), over, reopenGate)
+            return
+        }
+        hideOverlay()
+        val left = minOf(sessionLeft, r.remaining)
+        if (!warnedMinute && left <= Usage.MIN) {
+            warnedMinute = true
+            warn(getString(R.string.warn_minute_title), getString(R.string.warn_minute_body, label))
+        }
+    }
+
+    private fun homePackage(): String {
+        homePkg?.let { return it }
+        val h = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        val p = packageManager.resolveActivity(h, 0)?.activityInfo?.packageName ?: ""
+        homePkg = p
+        return p
+    }
+
+    private fun endSession() {
+        sessionGroup = null
+        sessionBudget = 0
+        sessionUsed = 0
+        warnedMinute = false
+    }
+
+    private fun startSessionMs(budget: Long) {
+        sessionBudget = budget
+        sessionGroup = sessionGroupPending
+        sessionUsed = 0
+        // Для коротких сессий «осталась минута» бессмысленно — сразу помечаем как отправленное.
+        warnedMinute = minOf(sessionBudget, lastRemaining) <= 90_000
+        lastLimitedSeen = System.currentTimeMillis()
+        FileLog.w("session started: ${Fmt.min(budget)}")
+        hideOverlay()
+    }
+
+    private fun sendHomeOnce(pkg: String) {
+        if (pkg == sentHomeFor) return
+        sentHomeFor = pkg
+        goHome()
+    }
+
+    private fun goHome() {
+        try {
+            startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (t: Throwable) {
+            FileLog.e("goHome failed", t)
+        }
+    }
+
+    // ---------- прозрачный экран: попап и блокировка ----------
+
+    private fun showPicker(label: String, groupName: String, remaining: Long, reopen: Boolean) {
+        if (overlayKind == "picker") {
+            if (reopen) openGate()
+            return
+        }
+        hideOverlay()
+        Gate.ui.value = GateUi.Picker(label, groupName, remaining)
+        overlayKind = "picker"
+        pickerShownAt = System.currentTimeMillis()
+        openGate()
+    }
+
+    private fun showBlocked(head: String, body: String, reopen: Boolean) {
+        if (overlayKind == "blocked") {
+            Gate.ui.value = GateUi.Blocked(head, body)
+            if (reopen) openGate()
+            return
+        }
+        hideOverlay()
+        blockedUntil = System.currentTimeMillis() + BLOCK_HOLD
+        Gate.ui.value = GateUi.Blocked(head, body)
+        overlayKind = "blocked"
+        openGate()
+    }
+
+    private fun openGate() {
+        gateRequestedAt = System.currentTimeMillis()
+        try {
+            startActivity(Intent(this, GateActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION))
+            FileLog.w("gate opened: $overlayKind")
+        } catch (t: Throwable) {
+            FileLog.e("gate open failed", t)
+        }
+    }
+
+    /** Выбор в попапе: минуты или null — «на всё время». */
+    fun pick(minutes: Int?) {
+        startSessionMs(if (minutes == null) lastRemaining else minutes * Usage.MIN)
+    }
+
+    fun decline() {
+        pickerPkg?.let { Stats.add(this, it, Stats.DECLINE) }
+        hideOverlay()
+        goHome()
+    }
+
+    fun dismissBlocked() {
+        blockedUntil = 0
+        hideOverlay()
+    }
+
+    /** «Назад» на экране: на попапе — как «Не открывать», на блокировке — как «Закрыть». */
+    fun gateBack() {
+        when (overlayKind) {
+            "picker" -> decline()
+            "blocked" -> dismissBlocked()
+            else -> gate?.finish()
+        }
+    }
+
+    fun gateCreated(a: GateActivity) {
+        gate = a
+    }
+
+    fun gateVisible(a: GateActivity, shown: Boolean) {
+        if (a.isFinishing) return
+        if (gate === a || gate == null) {
+            gate = a
+            gateShown = shown
+        }
+    }
+
+    fun gateDestroyed(a: GateActivity) {
+        if (gate === a) {
+            gate = null
+            gateShown = false
+        }
+    }
+
+    private fun hideOverlay() {
+        val kind = overlayKind ?: return
+        if (kind == "picker" && pickerShownAt > 0) {
+            excluded.add(longArrayOf(pickerShownAt, System.currentTimeMillis()))
+            saveExcluded()
+            pickerShownAt = 0
+        }
+        FileLog.w("gate hidden: $kind")
+        overlayKind = null
+        Gate.ui.value = null
+        gate?.let {
+            gate = null
+            gateShown = false
+            it.finish()
+        }
+    }
+
+    // ---------- уведомления ----------
+
+    /** Строка одной группы для шторки. */
+    private fun groupLine(g: Group, r: Usage.Result): String {
+        var line = if (r.remaining < EMPTY) {
+            when {
+                r.dayExhausted -> getString(R.string.status_closed_day, g.name)
+                r.availableAt > 0 -> getString(R.string.status_closed, g.name, Fmt.time(r.availableAt))
+                else -> getString(R.string.status_closed_plain, g.name)
+            }
+        } else getString(R.string.status_left, g.name, Fmt.min(r.hourRemaining), Fmt.min(g.limitMs))
+        if (r.remaining >= EMPTY && g.dailyMinutes > 0) line += getString(R.string.status_day, Fmt.min(r.dayRemaining))
+        if (sessionBudget > 0 && g.id == sessionGroup) {
+            line += getString(R.string.status_session, Fmt.min(maxOf(0L, sessionBudget - sessionUsed)))
+        }
+        return line
+    }
+
+    private fun updateStatus(groups: List<Group>, results: Map<String, Usage.Result>, fgGroup: Group?) {
+        val main: String
+        val all = StringBuilder()
+        if (groups.isEmpty()) {
+            main = getString(R.string.status_none)
+            all.append(main)
+        } else {
+            // В свёрнутом уведомлении — группа открытого приложения (или с активной сессией), иначе первая.
+            val head = fgGroup ?: groups.firstOrNull { it.id == sessionGroup } ?: groups[0]
+            main = groupLine(head, results.getValue(head.id))
+            all.append(main)
+            for (g in groups) if (g.id != head.id) all.append('\n').append(groupLine(g, results.getValue(g.id)))
+        }
+        val key = "$main|$all"
+        if (key == lastStatus) return
+        lastStatus = key
+        nm.notify(NOTIF_STATUS, statusNotif("Tempus", main, all.toString()))
+    }
+
+    private fun statusNotif(title: String, text: String, big: String): Notification =
+        Notification.Builder(this, CH_STATUS)
+            .setSmallIcon(R.drawable.ic_stat)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setStyle(Notification.BigTextStyle().bigText(big.ifEmpty { text }))
+            .setContentIntent(openApp())
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .build()
+
+    private fun warn(title: String, text: String) {
+        FileLog.w("warn: $title / $text")
+        nm.notify(NOTIF_WARN, Notification.Builder(this, CH_WARN)
+            .setSmallIcon(R.drawable.ic_stat)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setContentIntent(openApp())
+            .setAutoCancel(true)
+            .build())
+    }
+
+    private fun openApp(): PendingIntent =
+        PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+
+    // ---------- утилиты ----------
+
+    private fun label(pkg: String): String = try {
+        packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
+    } catch (_: Throwable) {
+        pkg
+    }
+
+    /** «Выбранные 5 минут в Instagram истекли»; для неровного времени («на всё время») — с точным временем. */
+    private fun sessionOverText(label: String, budget: Long): String {
+        if (budget % Usage.MIN == 0L) {
+            val m = (budget / Usage.MIN).toInt()
+            return resources.getQuantityString(R.plurals.session_body, m, m, label)
+        }
+        return getString(R.string.session_body_time, label, Fmt.min(budget))
+    }
+}
+
+class BootReceiver : BroadcastReceiver() {
+    override fun onReceive(c: Context, i: Intent) {
+        try {
+            FileLog.init(c)
+            FileLog.w("boot/replace: ${i.action}")
+            LimitService.start(c)
+        } catch (t: Throwable) {
+            android.util.Log.w(LimitService.TAG, "start on boot failed", t)
+        }
+    }
+}

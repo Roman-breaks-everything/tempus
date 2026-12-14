@@ -1,0 +1,132 @@
+package am.hourlimit
+
+import android.content.Context
+import android.util.Log
+import java.io.File
+import java.io.PrintWriter
+import java.io.StringWriter
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+/** Форматы времени. */
+object Fmt {
+    /** 4:12, а от часа — 1:05:00. */
+    fun min(ms: Long): String {
+        val s = maxOf(0L, ms) / 1000
+        return if (s >= 3600) String.format(Locale.US, "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60)
+        else String.format(Locale.US, "%d:%02d", s / 60, s % 60)
+    }
+
+    fun time(t: Long): String = SimpleDateFormat("HH:mm", Locale.US).format(Date(t))
+
+    /** «1 ч 05 мин» / «25 мин». */
+    fun dur(c: Context, ms: Long): String {
+        val m = ms / 60_000
+        return if (m >= 60) c.getString(R.string.dur_hm, (m / 60).toInt(), (m % 60).toInt())
+        else c.getString(R.string.dur_m, m.toInt())
+    }
+}
+
+/** Журнал в файл files/log.txt (читается через run-as), чтобы разбирать сбои после того, как logcat затёрся. */
+object FileLog {
+    private const val MAX = 512 * 1024L
+    private var file: File? = null
+
+    @Synchronized fun init(c: Context) {
+        file = File(c.filesDir, "log.txt")
+    }
+
+    @Synchronized fun w(msg: String) {
+        Log.i(LimitService.TAG, msg)
+        val f = file ?: return
+        try {
+            if (f.length() > MAX) {
+                val old = File(f.parentFile, "log.old.txt")
+                old.delete()
+                f.renameTo(old)
+            }
+            f.appendText(SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.US).format(Date()) + " " + msg + "\n")
+        } catch (_: Throwable) {
+        }
+    }
+
+    fun e(msg: String, t: Throwable) {
+        val sw = StringWriter()
+        t.printStackTrace(PrintWriter(sw))
+        w("ERROR $msg\n$sw")
+    }
+}
+
+/** Мелкие настройки в SharedPreferences "settings". */
+object Prefs {
+    private const val FILE = "settings"
+    private val DEFAULT_PACKAGES = setOf("com.instagram.android", "com.instagram.barcelona", "com.reddit.frontpage")
+
+    private fun sp(c: Context) = c.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+
+    /** Старые настройки до групп — только для переноса в первую группу. */
+    fun legacyMinutes(c: Context) = sp(c).getInt("minutes", 5)
+    fun legacyPackages(c: Context): Set<String> = sp(c).getStringSet("packages", DEFAULT_PACKAGES) ?: DEFAULT_PACKAGES
+
+    fun keepAliveWindow(c: Context) = sp(c).getBoolean("keepalive_window", false)
+    fun setKeepAliveWindow(c: Context, on: Boolean) = sp(c).edit().putBoolean("keepalive_window", on).apply()
+
+    /** Есть ли Tempus в системном списке HyperOS com.miui.game.allowlist; null — прочитать не удалось. */
+    fun inGameAllowlist(c: Context): Boolean? = try {
+        val v = android.provider.Settings.System.getString(c.contentResolver, "com.miui.game.allowlist")
+        v != null && v.split("_").contains(c.packageName)
+    } catch (t: Throwable) {
+        FileLog.e("read allowlist failed", t)
+        null
+    }
+
+    fun setAllowlistState(c: Context, inList: Boolean?) =
+        sp(c).edit().putString("allowlist_state", if (inList == null) "unknown" else if (inList) "yes" else "no").apply()
+
+    fun allowlistState(c: Context): String = sp(c).getString("allowlist_state", "unknown") ?: "unknown"
+}
+
+/**
+ * Журнал событий Tempus: блокировки и отказы («Не открывать»).
+ * Файл files/stats.txt, строки "время_мс<TAB>пакет<TAB>тип". Хранится 30 дней.
+ */
+object Stats {
+    const val BLOCK = "block"
+    const val DECLINE = "decline"
+    private const val KEEP = 30L * 24 * 60 * 60 * 1000
+
+    data class Event(val time: Long, val pkg: String, val type: String)
+
+    private fun file(c: Context) = File(c.filesDir, "stats.txt")
+
+    @Synchronized fun add(c: Context, pkg: String, type: String) {
+        try {
+            file(c).appendText("${System.currentTimeMillis()}\t$pkg\t$type\n")
+        } catch (e: Exception) {
+            FileLog.e("stats add failed", e)
+        }
+    }
+
+    @Synchronized fun read(c: Context, since: Long): List<Event> {
+        val f = file(c)
+        if (!f.exists()) return emptyList()
+        val out = ArrayList<Event>()
+        val keep = ArrayList<String>()
+        val cutoff = System.currentTimeMillis() - KEEP
+        try {
+            f.forEachLine { line ->
+                val p = line.split("\t")
+                if (p.size != 3) return@forEachLine
+                val t = p[0].toLongOrNull() ?: return@forEachLine
+                if (t >= cutoff) keep.add(line)
+                if (t >= since) out.add(Event(t, p[1], p[2]))
+            }
+            // Чистим старое, чтобы файл не рос бесконечно.
+            f.writeText(keep.joinToString("") { it + "\n" })
+        } catch (e: Exception) {
+            FileLog.e("stats read failed", e)
+        }
+        return out
+    }
+}

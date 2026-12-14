@@ -41,7 +41,7 @@
     <string name="guard_list_body">Tempus пропал из белого списка HyperOS. Включи защиту в настройках или подключи телефон к компьютеру, чтобы вернуть его в список.</string>
 
     <!-- Главный экран -->
-    <string name="main_running">Tempus включён. При открытии приложения из группы появится вопрос, на сколько минут его открыть.</string>
+    <string name="main_running">При открытии приложения из группы появится вопрос, на сколько минут его открыть.</string>
     <string name="main_no_perms">Не хватает разрешений.</string>
     <string name="perm_usage">Доступ к истории использования</string>
     <string name="perm_overlay">Показ поверх других приложений</string>
@@ -107,4 +107,7 @@
     <string name="daily_amount">%s в день</string>
     <string name="group_left_hour">В этом часе осталось %1$s из %2$s</string>
     <string name="group_left_day">Сегодня осталось %1$s из %2$s</string>
+    <string name="stats_by_day">По дням</string>
+    <string name="stats_by_hour">По часам · %s</string>
+    <string name="stats_apps">Приложения · %s</string>
 </resources>

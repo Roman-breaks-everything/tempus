@@ -1,10 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="am.hourlimit"
-    android:versionCode="25"
-    android:versionName="4.6">
-
-    <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="36" />
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
@@ -23,22 +18,18 @@
     <application
         android:label="Tempus"
         android:theme="@android:style/Theme.DeviceDefault.DayNight"
-        android:debuggable="true"
         android:icon="@mipmap/ic_launcher"
         android:localeConfig="@xml/locales_config">
 
         <activity
             android:name=".MainActivity"
+            android:theme="@style/Main"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-
-        <activity
-            android:name=".SettingsActivity"
-            android:exported="false" />
 
         <activity
             android:name=".GateActivity"
