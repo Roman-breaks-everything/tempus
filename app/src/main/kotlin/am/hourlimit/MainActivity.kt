@@ -144,7 +144,7 @@ private fun MainScreen(resumes: Int) {
             }
         },
     ) { pad ->
-        HorizontalPager(state = pager, modifier = Modifier.fillMaxSize().padding(pad)) { page ->
+        HorizontalPager(state = pager, modifier = Modifier.fillMaxSize().padding(pad), verticalAlignment = Alignment.Top) { page ->
             when (page) {
                 0 -> GroupsPage(resumes, labels)
                 1 -> StatsPage(resumes, labels)
@@ -197,7 +197,7 @@ private fun GroupsPage(resumes: Int, labels: Map<String, String>) {
     var deleting by remember { mutableStateOf<Group?>(null) }
     var picking by remember { mutableStateOf<Group?>(null) }
 
-    LazyColumn(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {
         item {
             PageTitle("Tempus")
             Text(stringResource(if (usageOk && overlayOk) R.string.main_running else R.string.main_no_perms),
@@ -263,7 +263,7 @@ private fun GroupCard(
         var minutes by remember(g.minutes) { mutableFloatStateOf(g.minutes.toFloat()) }
         Text(stringResource(R.string.group_minutes, minutes.toInt()), style = MaterialTheme.typography.bodyLarge,
             modifier = Modifier.padding(top = 8.dp))
-        Slider(value = minutes, onValueChange = { minutes = it }, valueRange = 1f..60f, steps = 58,
+        Slider(value = minutes, onValueChange = { minutes = Math.round(it).toFloat() }, valueRange = 1f..60f,
             onValueChangeFinished = { val m = minutes.toInt(); onChange { it.copy(minutes = m) } })
 
         // Дневной лимит: шаг 15 минут, до 8 часов.
@@ -276,7 +276,7 @@ private fun GroupCard(
             Text(stringResource(R.string.daily_amount, Fmt.dur(ctx, daily.toLong() * Usage.MIN)),
                 style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 4.dp))
             Slider(value = daily, onValueChange = { daily = (Math.round(it / 15f) * 15).toFloat() },
-                valueRange = 15f..480f, steps = 30,
+                valueRange = 15f..480f,
                 onValueChangeFinished = { val m = daily.toInt(); onChange { it.copy(dailyMinutes = m) } })
         }
 
@@ -400,7 +400,7 @@ private fun StatsPage(resumes: Int, labels: Map<String, String>) {
     val df = remember(locale) { SimpleDateFormat("EE, d MMM", locale) }
     val dShort = remember(locale) { SimpleDateFormat("EE", locale) }
 
-    LazyColumn(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {
         item { PageTitle(stringResource(R.string.tab_stats)) }
         val d = data
         if (!usageOk) {
@@ -432,8 +432,14 @@ private fun StatsPage(resumes: Int, labels: Map<String, String>) {
                             modifier = Modifier.weight(1f))
                         Text(Fmt.dur(ctx, totals[day]), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
                     }
-                    Bars(values = gs.hourTotals(day).toList(), selected = -1,
-                        labels = (0 until 24).map { if (it % 6 == 0) it.toString() else "" }, onPick = null)
+                    Bars(values = gs.hourTotals(day).toList(), selected = -1, labels = null, onPick = null)
+                    // Подписи часов: по одной на каждые 6 столбиков, иначе «18» не помещается под одним.
+                    Row(Modifier.fillMaxWidth()) {
+                        listOf("0", "6", "12", "18").forEach {
+                            Text(it, style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                        }
+                    }
                     Spacer(Modifier.height(16.dp))
                     Text(stringResource(R.string.stats_apps, dayName(day)), style = MaterialTheme.typography.titleMedium)
                     TableRow("", stringResource(R.string.col_time), stringResource(R.string.col_opens),
@@ -470,7 +476,7 @@ private fun TableRow(a: String, b: String, c: String, d: String, e: String, head
 
 /** Столбики: высота по значению, подписи снизу; selected — выделенный столбик. */
 @Composable
-private fun Bars(values: List<Long>, selected: Int, labels: List<String>, onPick: ((Int) -> Unit)?) {
+private fun Bars(values: List<Long>, selected: Int, labels: List<String>?, onPick: ((Int) -> Unit)?) {
     val max = (values.maxOrNull() ?: 0L).coerceAtLeast(1L)
     val primary = MaterialTheme.colorScheme.primary
     val muted = MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
@@ -488,7 +494,7 @@ private fun Bars(values: List<Long>, selected: Int, labels: List<String>, onPick
                     if (h > 0) drawRoundRect(if (selected < 0 || i == selected) primary else muted,
                         topLeft = Offset(0f, size.height - h), size = Size(size.width, h), cornerRadius = r)
                 }
-                Text(labels[i], style = MaterialTheme.typography.labelSmall, maxLines = 1,
+                if (labels != null) Text(labels[i], style = MaterialTheme.typography.labelSmall, maxLines = 1,
                     color = if (i == selected) primary else MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -502,7 +508,7 @@ private val LANG_TAGS = listOf("", "en", "ru")
 @Composable
 private fun SettingsPage(resumes: Int) {
     val ctx = LocalContext.current
-    LazyColumn(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {
         item { PageTitle(stringResource(R.string.settings)) }
         if (Build.VERSION.SDK_INT >= 33) item {
             Section(stringResource(R.string.language))
