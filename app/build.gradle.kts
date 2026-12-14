@@ -13,8 +13,8 @@ android {
         applicationId = "am.hourlimit"
         minSdk = 29
         targetSdk = 36
-        versionCode = 29
-        versionName = "5.3"
+        versionCode = 30
+        versionName = "5.4"
     }
 
     // Тот же ключ, что у прежних версий, иначе обновление поверх установленного не встанет.

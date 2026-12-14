@@ -542,10 +542,12 @@ class LimitService : Service() {
                 r.availableAt > 0 -> getString(R.string.status_closed, g.name, Fmt.time(r.availableAt))
                 else -> getString(R.string.status_closed_plain, g.name)
             }
-        } else getString(R.string.status_left, g.name, Fmt.min(r.hourRemaining), Fmt.min(g.limitMs))
-        if (r.remaining >= EMPTY && g.dailyMinutes > 0) line += getString(R.string.status_day, Fmt.min(r.dayRemaining))
-        if (sessionBudget > 0 && g.id == sessionGroup) {
-            line += getString(R.string.status_session, Fmt.min(maxOf(0L, sessionBudget - sessionUsed)))
+        } else getString(R.string.status_left, g.name, Fmt.clock(r.hourRemaining), Fmt.clock(g.limitMs))
+        if (r.remaining >= EMPTY && g.dailyMinutes > 0) line += getString(R.string.status_day, Fmt.clock(r.dayRemaining))
+        // Сеанс показываем, только если он кончится раньше лимита: «на всё время» дал бы второй такой же таймер.
+        val sessionLeft = maxOf(0L, sessionBudget - sessionUsed)
+        if (sessionBudget > 0 && g.id == sessionGroup && sessionLeft < r.remaining - 1000) {
+            line += getString(R.string.status_session, Fmt.clock(sessionLeft))
         }
         return line
     }
