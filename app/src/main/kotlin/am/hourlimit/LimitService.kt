@@ -49,6 +49,8 @@ class LimitService : Service() {
         private const val SESSION_GRACE = 30_000L
         private const val EMPTY = 5_000L
         private const val BLOCK_HOLD = 15_000L
+        /** Бюджет сеанса «на всё время»: заведомо больше любого лимита, сеанс кончается вместе с лимитом. */
+        private const val SESSION_ALL = Long.MAX_VALUE / 4
         val CHOICES = intArrayOf(1, 2, 5, 10, 15, 30)
 
         @Volatile var instance: LimitService? = null
@@ -336,7 +338,7 @@ class LimitService : Service() {
             lastFg = fg.toString()
             FileLog.w("tick fg=$fg group=${fgGroup?.id ?: "-"}" +
                 (if (r == null) "" else " used=${Fmt.min(r.used)} rem=${Fmt.min(r.remaining)}") +
-                " session=${Fmt.min(sessionBudget)}/${Fmt.min(sessionUsed)} overlay=$overlayKind")
+                " session=${if (sessionBudget == SESSION_ALL) "all" else Fmt.min(sessionBudget)}/${Fmt.min(sessionUsed)} overlay=$overlayKind")
         }
 
         if (fgGroup == null || r == null || fg == null) {
@@ -412,7 +414,7 @@ class LimitService : Service() {
         // Для коротких сессий «осталась минута» бессмысленно — сразу помечаем как отправленное.
         warnedMinute = minOf(sessionBudget, lastRemaining) <= 90_000
         lastLimitedSeen = System.currentTimeMillis()
-        FileLog.w("session started: ${Fmt.min(budget)}")
+        FileLog.w("session started: ${if (budget == SESSION_ALL) "all" else Fmt.min(budget)}")
         hideOverlay()
     }
 
@@ -472,8 +474,9 @@ class LimitService : Service() {
     }
 
     /** Выбор в попапе: минуты или null — «на всё время». */
+    /** Выбор в попапе: минуты или null — «на всё время»: сеанс без своего таймера, до конца лимита группы. */
     fun pick(minutes: Int?) {
-        startSessionMs(if (minutes == null) lastRemaining else minutes * Usage.MIN)
+        startSessionMs(if (minutes == null) SESSION_ALL else minutes * Usage.MIN)
     }
 
     fun decline() {
