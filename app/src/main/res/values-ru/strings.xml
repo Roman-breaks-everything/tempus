@@ -115,4 +115,18 @@
     <string name="of_limit">из %s</string>
     <string name="hour_limit_label">Лимит в час</string>
     <string name="returns_at">+%1$s вернётся в %2$s</string>
+
+    <!-- Выходной -->
+    <string name="break_title">Сделай перерыв на 5 минут!</string>
+    <string name="status_break">%1$s: перерыв до %2$s</string>
+    <string name="status_weekend">%1$s: выходной · перерыв через %2$s</string>
+    <string name="weekend_days">Выходные дни</string>
+    <string name="weekend_hint">В эти дни лимиты не действуют. После каждых 30 минут в приложениях группы — перерыв: группа закрывается на 5 минут.</string>
+    <string name="weekend_today">Сегодня выходной</string>
+    <string name="row_break">До перерыва</string>
+    <string name="break_until">Перерыв до %s</string>
+
+    <!-- Виджет -->
+    <string name="widget_title">Экранное время сегодня</string>
+    <string name="widget_desc">Общее экранное время и время каждой группы за сегодня</string>
 </resources>

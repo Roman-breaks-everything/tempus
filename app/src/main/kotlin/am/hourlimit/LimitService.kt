@@ -118,6 +118,8 @@ class LimitService : Service() {
     private var lastRemaining = Long.MAX_VALUE
     private var lastFg = ""
     private val day = Usage.Day()
+    private val weekendStates = HashMap<String, Weekend.State>()
+    private var lastWidget = 0L
 
     // Защита от заморозки.
     private var lastAllowCheck = 0L
@@ -305,10 +307,24 @@ class LimitService : Service() {
 
         var fgGroup: Group? = null
         var r: Usage.Result? = null
+        var fgWeekend: Weekend.State? = null
         val results = LinkedHashMap<String, Usage.Result>()
+        weekendStates.clear()
         for (g in groups) {
             val gr = Usage.forGroup(raw, g.packages, g.limitMs, g.dailyLimitMs, ex, now, day)
             results[g.id] = gr
+            // Выходной: лимиты группы не действуют, только перерывы.
+            if (g.weekendOn(now)) {
+                val ws = Weekend.state(this, g, raw, ex, now, day)
+                weekendStates[g.id] = ws
+                exhaustedGroups.remove(g.id)
+                if (fg != null && fg in g.packages) {
+                    fgGroup = g
+                    r = gr
+                    fgWeekend = ws
+                }
+                continue
+            }
             // «Лимит восстановлен» — когда в исчерпанной группе снова есть хотя бы минута.
             if (gr.remaining < EMPTY) exhaustedGroups.add(g.id)
             else if (gr.remaining >= Usage.MIN && exhaustedGroups.remove(g.id)) {
@@ -334,6 +350,10 @@ class LimitService : Service() {
         }
 
         updateStatus(groups, results, fgGroup)
+        if (now - lastWidget > 60_000) {
+            lastWidget = now
+            Widget.updateAsync(this)
+        }
         if (eventUntil in 1..now) { eventUntil = 0; postStatus() }
         if (r != null) lastRemaining = r.remaining
         if (now - lastBeat > 15_000 || fg.toString() != lastFg) {
@@ -350,6 +370,11 @@ class LimitService : Service() {
             // но сразу уходит, если человек открыл другое приложение.
             val holdBlocked = overlayKind == "blocked" && now < blockedUntil && (fg == null || fg == homePackage())
             if (!holdBlocked) hideOverlay()
+            return
+        }
+
+        if (fgWeekend != null) {
+            weekendCheck(fg, fgGroup, fgWeekend, now, reopenGate)
             return
         }
 
@@ -393,6 +418,30 @@ class LimitService : Service() {
             warnedMinute = true
             warn(getString(R.string.warn_minute_title), getString(R.string.warn_minute_body, label))
         }
+    }
+
+    /** Выходной: каждые 30 минут в группе — перерыв на 5 минут с экраном блокировки. */
+    private fun weekendCheck(fg: String, g: Group, state: Weekend.State, now: Long, reopenGate: Boolean) {
+        var ws = state
+        if (!ws.onBreak && ws.played >= Weekend.PLAY) {
+            ws = Weekend.State(Weekend.startBreak(this, g.id, now), 0L, now)
+            weekendStates[g.id] = ws
+            FileLog.w("weekend break started: ${g.id} until ${Fmt.time(ws.breakEnd)}")
+        }
+        if (sessionBudget > 0) endSession()
+        if (!ws.onBreak) {
+            sentHomeFor = null
+            hideOverlay()
+            return
+        }
+        val again = Fmt.time(ws.breakEnd)
+        val title = getString(R.string.break_title)
+        if (fg != sentHomeFor) {
+            warn(title, getString(R.string.warn_limit_body, g.name, again))
+            Stats.add(this, fg, Stats.BLOCK)
+        }
+        sendHomeOnce(fg)
+        showBlocked(title, getString(R.string.limit_body, g.name, again), reopenGate)
     }
 
     private fun homePackage(): String {
@@ -542,6 +591,10 @@ class LimitService : Service() {
 
     /** Строка одной группы для шторки. */
     private fun groupLine(g: Group, r: Usage.Result): String {
+        weekendStates[g.id]?.let { ws ->
+            return if (ws.onBreak) getString(R.string.status_break, g.name, Fmt.time(ws.breakEnd))
+            else getString(R.string.status_weekend, g.name, Fmt.clock(ws.left))
+        }
         var line = if (r.remaining < EMPTY) {
             when {
                 r.dayExhausted -> getString(R.string.status_closed_day, g.name)

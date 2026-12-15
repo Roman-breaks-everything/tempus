@@ -198,6 +198,7 @@ private fun GroupsPage(resumes: Int, labels: Map<String, String>) {
     val ctx = LocalContext.current
     var groups by remember { mutableStateOf(Groups.load(ctx)) }
     var usage by remember { mutableStateOf<Map<String, Usage.Result>>(emptyMap()) }
+    var weekend by remember { mutableStateOf<Map<String, Weekend.State>>(emptyMap()) }
     val usageOk = remember(resumes) { hasUsageAccess(ctx) }
     val overlayOk = remember(resumes) { Settings.canDrawOverlays(ctx) }
     fun reload() { groups = Groups.load(ctx) }
@@ -206,7 +207,9 @@ private fun GroupsPage(resumes: Int, labels: Map<String, String>) {
     LaunchedEffect(resumes, groups) {
         if (!usageOk) return@LaunchedEffect
         while (true) {
-            usage = withContext(Dispatchers.Default) { groupUsage(ctx, groups) }
+            val (u, w) = withContext(Dispatchers.Default) { groupUsage(ctx, groups) }
+            usage = u
+            weekend = w
             delay(5000)
         }
     }
@@ -228,7 +231,7 @@ private fun GroupsPage(resumes: Int, labels: Map<String, String>) {
             }, modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) { Text(stringResource(R.string.perm_overlay)) }
         }
         items(groups, key = { it.id }) { g ->
-            GroupCard(g, usage[g.id], labels, expanded[g.id] == true, onExpand = { expanded[g.id] = expanded[g.id] != true },
+            GroupCard(g, usage[g.id], weekend[g.id], labels, expanded[g.id] == true, onExpand = { expanded[g.id] = expanded[g.id] != true },
                 onChange = { f -> Groups.update(ctx, g.id, f); reload() },
                 onApps = { picking = g }, onRename = { renaming = g }, onDelete = { deleting = g })
         }
@@ -258,18 +261,20 @@ private fun GroupsPage(resumes: Int, labels: Map<String, String>) {
     picking?.let { g -> AppsDialog(g, groups, labels, onDone = { reload(); picking = null }) }
 }
 
-private fun groupUsage(ctx: Context, groups: List<Group>): Map<String, Usage.Result> {
+private fun groupUsage(ctx: Context, groups: List<Group>): Pair<Map<String, Usage.Result>, Map<String, Weekend.State>> {
     val now = System.currentTimeMillis()
     val usm = ctx.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
     val raw = Usage.scan(usm, minOf(Usage.dayStarts(1)[0], now - 2 * Usage.HOUR), now, Groups.allPackages(groups))
     val ex = LimitService.readExcluded(ctx)
-    return groups.associate { it.id to Usage.forGroup(raw, it.packages, it.limitMs, it.dailyLimitMs, ex, now, null) }
+    val res = groups.associate { it.id to Usage.forGroup(raw, it.packages, it.limitMs, it.dailyLimitMs, ex, now, null) }
+    val wk = groups.filter { it.weekendOn(now) }.associate { it.id to Weekend.state(ctx, it, raw, ex, now, null) }
+    return res to wk
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun GroupCard(
-    g: Group, r: Usage.Result?, labels: Map<String, String>, expanded: Boolean, onExpand: () -> Unit,
+    g: Group, r: Usage.Result?, ws: Weekend.State?, labels: Map<String, String>, expanded: Boolean, onExpand: () -> Unit,
     onChange: ((Group) -> Group) -> Unit, onApps: () -> Unit, onRename: () -> Unit, onDelete: () -> Unit,
 ) {
     val ctx = LocalContext.current
@@ -297,7 +302,13 @@ private fun GroupCard(
 
             // Остатки: всегда видны, и в свёрнутой группе тоже.
             val dim = if (g.enabled) 1f else 0.55f
-            if (r != null) {
+            if (ws != null) {
+                Text(stringResource(R.string.weekend_today), style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.Medium, color = cs.primary, modifier = Modifier.alpha(dim))
+                if (ws.onBreak) Text(stringResource(R.string.break_until, Fmt.time(ws.breakEnd)),
+                    style = MaterialTheme.typography.bodyLarge, color = cs.onSurfaceVariant, modifier = Modifier.alpha(dim))
+                else TimeRow(stringResource(R.string.row_break), ws.left, Weekend.PLAY, dim)
+            } else if (r != null) {
                 TimeRow(stringResource(R.string.row_session), r.hourRemaining, g.limitMs, dim)
                 if (r.returnAt > 0 && r.hourRemaining < g.limitMs) {
                     Text(stringResource(R.string.returns_at, Fmt.min(r.returnAmount), Fmt.time(r.returnAt)),
@@ -326,6 +337,10 @@ private fun GroupCard(
                     RoundSlider(value = daily, onValueChange = { daily = (Math.round(it / 15f) * 15).toFloat() }, valueRange = 15f..480f,
                         onValueChangeFinished = { val m = daily.toInt(); onChange { it.copy(dailyMinutes = m) } })
                 }
+                // Дни режима «Выходной».
+                Text(stringResource(R.string.weekend_days), style = MaterialTheme.typography.bodyLarge)
+                WeekdayPicker(g.weekendDays) { d -> onChange { it.copy(weekendDays = if (d in it.weekendDays) it.weekendDays - d else it.weekendDays + d) } }
+                Text(stringResource(R.string.weekend_hint), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
                 // Приложения группы метками.
                 if (g.packages.isEmpty()) {
                     Text(stringResource(R.string.group_no_apps), style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
@@ -342,6 +357,29 @@ private fun GroupCard(
                     TextButton(onClick = onRename) { Text(stringResource(R.string.group_rename)) }
                     TextButton(onClick = onDelete) { Text(stringResource(R.string.group_delete), color = cs.error) }
                 }
+            }
+        }
+    }
+}
+
+/** Семь кружков дней недели (с понедельника); отмеченные — закрашены. */
+@Composable
+private fun WeekdayPicker(selected: Set<Int>, onToggle: (Int) -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+    val names = remember(locale) { java.text.DateFormatSymbols.getInstance(locale).shortWeekdays }
+    val order = intArrayOf(java.util.Calendar.MONDAY, java.util.Calendar.TUESDAY, java.util.Calendar.WEDNESDAY,
+        java.util.Calendar.THURSDAY, java.util.Calendar.FRIDAY, java.util.Calendar.SATURDAY, java.util.Calendar.SUNDAY)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        order.forEach { d ->
+            val on = d in selected
+            Box(
+                Modifier.size(38.dp).clip(CircleShape).background(if (on) cs.primary else cs.surfaceContainerHighest)
+                    .clickable { onToggle(d) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(names[d].take(2).replaceFirstChar { it.titlecase(locale) }, style = MaterialTheme.typography.bodyMedium,
+                    color = if (on) cs.onPrimary else cs.onSurface)
             }
         }
     }

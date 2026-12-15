@@ -12,9 +12,18 @@ data class Group(
     val dailyMinutes: Int = 0,
     val enabled: Boolean = true,
     val packages: Set<String> = emptySet(),
+    /** Дни режима «Выходной» (Calendar.DAY_OF_WEEK): лимиты не действуют, только перерывы. */
+    val weekendDays: Set<Int> = emptySet(),
 ) {
     val limitMs get() = minutes * Usage.MIN
     val dailyLimitMs get() = dailyMinutes * Usage.MIN
+
+    fun weekendOn(t: Long): Boolean {
+        if (weekendDays.isEmpty()) return false
+        val c = java.util.Calendar.getInstance()
+        c.timeInMillis = t
+        return c.get(java.util.Calendar.DAY_OF_WEEK) in weekendDays
+    }
 }
 
 object Groups {
@@ -42,6 +51,9 @@ object Groups {
                 val p = o.optJSONArray("packages")
                 val pk = LinkedHashSet<String>()
                 if (p != null) for (j in 0 until p.length()) pk.add(p.getString(j))
+                val w = o.optJSONArray("weekend")
+                val wd = LinkedHashSet<Int>()
+                if (w != null) for (j in 0 until w.length()) wd.add(w.getInt(j))
                 out.add(Group(
                     id = o.getString("id"),
                     name = o.optString("name", "Group"),
@@ -49,6 +61,7 @@ object Groups {
                     dailyMinutes = o.optInt("daily", 0),
                     enabled = o.optBoolean("enabled", true),
                     packages = pk,
+                    weekendDays = wd,
                 ))
             }
         } catch (e: Exception) {
@@ -69,6 +82,7 @@ object Groups {
                 put("daily", g.dailyMinutes)
                 put("enabled", g.enabled)
                 put("packages", JSONArray().apply { g.packages.forEach { put(it) } })
+                put("weekend", JSONArray().apply { g.weekendDays.forEach { put(it) } })
             })
         }
         sp(c).edit().putString(KEY, a.toString()).commit()

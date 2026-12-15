@@ -61,7 +61,7 @@ object Usage {
      * Проходит события с from по to, собирает интервалы «на экране» для пакетов из pkgs
      * и моменты заходов (переход на пакет с другого приложения или после выключения экрана).
      */
-    fun scan(usm: UsageStatsManager, from: Long, to: Long, pkgs: Set<String>): Raw {
+    fun scan(usm: UsageStatsManager, from: Long, to: Long, pkgs: Set<String>?): Raw {
         val events = usm.queryEvents(from, to)
         val e = UsageEvents.Event()
         val raw = Raw()
@@ -69,6 +69,8 @@ object Usage {
         var fgClass: String? = null   // какой экран (activity) пакета сейчас открыт
         var fgStart = 0L
         var lastPkg: String? = null
+        var started = false            // было ли уже открытие приложения с начала прохода
+        var firstOff = 0L              // первое выключение экрана до любого открытия
         while (events.hasNextEvent()) {
             events.getNextEvent(e)
             val type = e.eventType
@@ -78,6 +80,7 @@ object Usage {
             if (GATE_CLASS == e.className) continue
             when (type) {
                 UsageEvents.Event.ACTIVITY_RESUMED -> {
+                    started = true
                     if (fg != null && fg != pkg) {
                         close(raw, pkgs, fg, fgStart, t)
                         fg = null
@@ -86,7 +89,7 @@ object Usage {
                     if (fg == null) {
                         fg = pkg
                         fgStart = t
-                        if (pkg != lastPkg && pkg in pkgs) raw.openTimes.getOrPut(pkg) { ArrayList() }.add(t)
+                        if (pkg != lastPkg && (pkgs == null || pkg in pkgs)) raw.openTimes.getOrPut(pkg) { ArrayList() }.add(t)
                         lastPkg = pkg
                     }
                 }
@@ -94,6 +97,11 @@ object Usage {
                 // ACTIVITY_STOPPED не учитываем: при переходе внутри приложения «остановка»
                 // старого экрана приходит уже после открытия нового (в т.ч. того же класса).
                 UsageEvents.Event.ACTIVITY_PAUSED -> {
+                    // Приложение открыли до начала прохода (например, до полуночи): считаем его время с from.
+                    if (fg == null && !started) {
+                        started = true
+                        close(raw, pkgs, pkg, from, if (firstOff > 0) firstOff else t)
+                    }
                     if (pkg == fg && (fgClass == null || fgClass == e.className)) {
                         close(raw, pkgs, fg, fgStart, t)
                         fg = null
@@ -101,6 +109,7 @@ object Usage {
                     }
                 }
                 UsageEvents.Event.SCREEN_NON_INTERACTIVE, UsageEvents.Event.DEVICE_SHUTDOWN -> {
+                    if (!started && firstOff == 0L) firstOff = t
                     if (fg != null) close(raw, pkgs, fg, fgStart, t)
                     fg = null
                     fgClass = null
@@ -137,6 +146,16 @@ object Usage {
             }
         }
         return r
+    }
+
+    /** Время группы с from до now: старая часть дня из кэша day, свежая — из raw. */
+    fun usedSince(raw: Raw, pkgs: Set<String>, from: Long, now: Long, excluded: List<LongArray>?, day: Day?): Long {
+        val dayStart = day?.dayStart ?: dayStarts(1)[0]
+        val split = if (day != null) maxOf(day.cutoff, dayStart) else dayStart
+        var used = 0L
+        if (day != null && from < split) used += sumClipped(day.before, pkgs, from, split, excluded)
+        used += sumClipped(raw, pkgs, maxOf(from, split), now, excluded)
+        return used
     }
 
     /** Интервалы пакетов, обрезанные по [from, to), за вычетом исключённых. */
@@ -237,8 +256,8 @@ object Usage {
         return cur
     }
 
-    private fun close(raw: Raw, pkgs: Set<String>, pkg: String, s: Long, e: Long) {
-        if (pkg !in pkgs || e <= s) return
+    private fun close(raw: Raw, pkgs: Set<String>?, pkg: String, s: Long, e: Long) {
+        if ((pkgs != null && pkg !in pkgs) || e <= s) return
         raw.byPkg.getOrPut(pkg) { ArrayList() }.add(longArrayOf(s, e))
     }
 }

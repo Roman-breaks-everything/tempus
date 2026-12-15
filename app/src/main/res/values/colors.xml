@@ -1,4 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="ic_launcher_bg">#161412</color>
+    <!-- Виджет: матовое стекло в духе HyperOS. Светлая тема. -->
+    <color name="widget_glass_top">#D9FFFFFF</color>
+    <color name="widget_glass_bottom">#A6EEF1F6</color>
+    <color name="widget_glass_edge">#80FFFFFF</color>
+    <color name="widget_text">#1C2027</color>
+    <color name="widget_sub">#99202630</color>
+    <color name="widget_line">#1A202630</color>
+    <color name="widget_accent">#4A6A94</color>
 </resources>
