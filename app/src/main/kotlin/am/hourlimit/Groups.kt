@@ -4,7 +4,7 @@ import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Группа приложений: название, лимит на скользящий час, дневной лимит (0 — выключен) и набор пакетов. */
+/** App group: name, rolling-hour limit, daily limit (0 = off) and packages. */
 data class Group(
     val id: String,
     val name: String,
@@ -12,7 +12,7 @@ data class Group(
     val dailyMinutes: Int = 0,
     val enabled: Boolean = true,
     val packages: Set<String> = emptySet(),
-    /** Дни режима «Выходной» (Calendar.DAY_OF_WEEK): лимиты не действуют, только перерывы. */
+    /** Weekend mode days (Calendar.DAY_OF_WEEK): no limits, only breaks. */
     val weekendDays: Set<Int> = emptySet(),
 ) {
     val limitMs get() = minutes * Usage.MIN
@@ -34,7 +34,7 @@ object Groups {
 
     private fun sp(c: Context) = c.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
-    /** Все группы. Если групп ещё нет — одна группа «Соцсети» из старых настроек (или по умолчанию). */
+    /** All groups. If there are none yet, creates one default group from the old settings (or defaults). */
     @Synchronized fun load(c: Context): List<Group> {
         var json = sp(c).getString(KEY, null)
         if (json == null) {
@@ -88,7 +88,7 @@ object Groups {
         sp(c).edit().putString(KEY, a.toString()).commit()
     }
 
-    /** Изменить одну группу. */
+    /** Update one group. */
     fun update(c: Context, id: String, f: (Group) -> Group) = save(c, load(c).map { if (it.id == id) f(it) else it })
 
     fun newId(groups: List<Group>): String {
@@ -97,6 +97,6 @@ object Groups {
         return "g$n"
     }
 
-    /** Все пакеты из всех групп (включённых и выключенных). */
+    /** All packages from all groups (enabled and disabled). */
     fun allPackages(groups: List<Group>): Set<String> = groups.flatMapTo(LinkedHashSet()) { it.packages }
 }

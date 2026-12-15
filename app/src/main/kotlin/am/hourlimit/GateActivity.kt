@@ -45,8 +45,8 @@ import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 
 /**
- * Тема приложения — палитра Nord (nordtheme.com, MIT): тёмная Polar Night + Frost,
- * светлая Snow Storm. Несколько оттенков чуть темнее/светлее оригинала ради контраста текста 4.5:1.
+ * App theme: the Nord palette (nordtheme.com, MIT): dark Polar Night + Frost,
+ * light Snow Storm. A few shades are slightly darker/lighter than the original for 4.5:1 text contrast.
  */
 private val NordDark = darkColorScheme(
     primary = Color(0xFF88C0D0), onPrimary = Color(0xFF2E3440),
@@ -78,7 +78,7 @@ private val NordLight = lightColorScheme(
     error = Color(0xFFA5444D), onError = Color(0xFFFFFFFF),
 )
 
-/** Inter (SIL OFL 1.1, лицензия в assets/licenses): один вариативный файл на все начертания. */
+/** Inter (SIL OFL 1.1, license in assets/licenses): one variable font file for all weights. */
 @OptIn(ExperimentalTextApi::class)
 private val Inter = FontFamily(listOf(400, 500, 600, 700).map { w ->
     Font(R.font.inter, FontWeight(w), variationSettings = FontVariation.Settings(FontVariation.weight(w)))
@@ -101,9 +101,9 @@ fun TempusTheme(content: @Composable () -> Unit) {
 }
 
 /**
- * Прозрачный экран поверх приложения: попап выбора времени или экран блокировки.
- * Обычный экран, а не окно поверх других приложений, поэтому Android не показывает
- * уведомление «Tempus displaying over other apps». Что показать, решает LimitService.
+ * Transparent screen over the app: the time picker or the block screen.
+ * A regular activity, not an overlay window, so Android doesn't show the
+ * "Tempus is displaying over other apps" notification. LimitService decides what to show.
  */
 class GateActivity : ComponentActivity() {
 
@@ -146,7 +146,7 @@ private fun GateScreen(ui: GateUi) {
         Modifier
             .fillMaxSize()
             .background(if (dark) Color(0xE6000000) else Color(0xCC000000))
-            // Нажатия мимо карточки не должны проходить к приложению под экраном.
+            // Taps outside the card must not reach the app underneath.
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
             .padding(24.dp),
         contentAlignment = Alignment.Center,

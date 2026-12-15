@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Виджет, тёмная тема: почти непрозрачное тёмное стекло, как папки HyperOS (на сером 128 папка даёт 60). -->
+    <!-- Widget, dark theme: almost opaque dark glass, like HyperOS folders (on gray 128 a folder gives 60). -->
     <color name="widget_glass_top">#ED373737</color>
     <color name="widget_glass_bottom">#ED373737</color>
     <color name="widget_text">#F5F6F8</color>

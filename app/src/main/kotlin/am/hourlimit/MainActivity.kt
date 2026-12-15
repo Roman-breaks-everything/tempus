@@ -101,7 +101,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 
 class MainActivity : ComponentActivity() {
-    /** Растёт при каждом возврате на экран — по нему перечитываем разрешения и данные. */
+    /** Grows on every return to the screen; used to re-read permissions and data. */
     private val resumes = mutableIntStateOf(0)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -126,7 +126,7 @@ fun hasUsageAccess(c: Context): Boolean {
         AppOpsManager.MODE_ALLOWED
 }
 
-/** Названия всех запускаемых приложений: пакет → название. */
+/** Labels of all launchable apps: package -> label. */
 private fun loadLabels(c: Context): Map<String, String> {
     val pm = c.packageManager
     val main = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
@@ -191,7 +191,7 @@ private fun TempusCard(content: @Composable () -> Unit) {
     ) { Column(Modifier.padding(16.dp)) { content() } }
 }
 
-// ---------------- Группы ----------------
+// ---------------- Groups ----------------
 
 @Composable
 private fun GroupsPage(resumes: Int, labels: Map<String, String>) {
@@ -203,7 +203,7 @@ private fun GroupsPage(resumes: Int, labels: Map<String, String>) {
     val overlayOk = remember(resumes) { Settings.canDrawOverlays(ctx) }
     fun reload() { groups = Groups.load(ctx) }
     LaunchedEffect(resumes) { reload() }
-    // Остатки пересчитываем раз в 5 секунд, пока экран открыт.
+    // Recalculate remaining time every 5 seconds while the screen is open.
     LaunchedEffect(resumes, groups) {
         if (!usageOk) return@LaunchedEffect
         while (true) {
@@ -285,7 +285,7 @@ private fun GroupCard(
         colors = CardDefaults.cardColors(containerColor = cs.surfaceContainerHigh),
     ) {
         Column(Modifier.padding(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            // Заголовок: нажатие раскрывает и сворачивает группу.
+            // Header: tap to expand or collapse the group.
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Row(
                     Modifier.weight(1f).heightIn(min = 48.dp).clickable(onClick = onExpand),
@@ -300,7 +300,7 @@ private fun GroupCard(
                 Switch(checked = g.enabled, onCheckedChange = { c -> onChange { it.copy(enabled = c) } })
             }
 
-            // Остатки: всегда видны, и в свёрнутой группе тоже.
+            // Remaining time: always visible, also when collapsed.
             val dim = if (g.enabled) 1f else 0.55f
             if (ws != null) {
                 Text(stringResource(R.string.weekend_today), style = MaterialTheme.typography.bodyLarge,
@@ -320,12 +320,12 @@ private fun GroupCard(
 
             if (expanded) {
                 HorizontalDivider(color = cs.outlineVariant)
-                // Часовой лимит: 1–60 минут.
+                // Hourly limit: 1-60 minutes.
                 var minutes by remember(g.minutes) { mutableFloatStateOf(g.minutes.toFloat()) }
                 LabelValue(stringResource(R.string.hour_limit_label), Fmt.dur(ctx, minutes.toLong() * Usage.MIN))
                 RoundSlider(value = minutes, onValueChange = { minutes = Math.round(it).toFloat() }, valueRange = 1f..60f,
                     onValueChangeFinished = { val m = minutes.toInt(); onChange { it.copy(minutes = m) } })
-                // Дневной лимит: переключатель и ползунок с шагом 15 минут, до 8 часов.
+                // Daily limit: a switch and a slider in 15-minute steps, up to 8 hours.
                 var daily by remember(g.dailyMinutes) { mutableFloatStateOf(maxOf(15, g.dailyMinutes).toFloat()) }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(R.string.daily_switch), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
@@ -337,11 +337,11 @@ private fun GroupCard(
                     RoundSlider(value = daily, onValueChange = { daily = (Math.round(it / 15f) * 15).toFloat() }, valueRange = 15f..480f,
                         onValueChangeFinished = { val m = daily.toInt(); onChange { it.copy(dailyMinutes = m) } })
                 }
-                // Дни режима «Выходной».
+                // Weekend mode days.
                 Text(stringResource(R.string.weekend_days), style = MaterialTheme.typography.bodyLarge)
                 WeekdayPicker(g.weekendDays) { d -> onChange { it.copy(weekendDays = if (d in it.weekendDays) it.weekendDays - d else it.weekendDays + d) } }
                 Text(stringResource(R.string.weekend_hint), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
-                // Приложения группы метками.
+                // Group apps as chips.
                 if (g.packages.isEmpty()) {
                     Text(stringResource(R.string.group_no_apps), style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
                 } else {
@@ -362,7 +362,7 @@ private fun GroupCard(
     }
 }
 
-/** Семь кружков дней недели (с понедельника); отмеченные — закрашены. */
+/** Seven weekday circles (from Monday); selected ones are filled. */
 @Composable
 private fun WeekdayPicker(selected: Set<Int>, onToggle: (Int) -> Unit) {
     val cs = MaterialTheme.colorScheme
@@ -385,7 +385,7 @@ private fun WeekdayPicker(selected: Set<Int>, onToggle: (Int) -> Unit) {
     }
 }
 
-/** Ползунок с круглой ручкой и сплошной дорожкой (у стандартного M3 ручка — вертикальная полоска). */
+/** Slider with a round thumb and a solid track (the stock M3 thumb is a vertical bar). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun RoundSlider(value: Float, onValueChange: (Float) -> Unit, valueRange: ClosedFloatingPointRange<Float>,
@@ -405,7 +405,7 @@ private fun RoundSlider(value: Float, onValueChange: (Float) -> Unit, valueRange
     )
 }
 
-/** «Время сессии · 02:04 из 05:00» и полоса остатка под ней: чем меньше осталось, тем короче закрашенная часть. */
+/** "Session time · 02:04 of 05:00" with a bar below: the less is left, the shorter the filled part. */
 @Composable
 private fun TimeRow(label: String, remaining: Long, limit: Long, alpha: Float) {
     val cs = MaterialTheme.colorScheme
@@ -442,7 +442,7 @@ private fun RenameDialog(g: Group, onDone: (String) -> Unit) {
     )
 }
 
-/** Выбор приложений: приложения из других групп помечены и при выборе переезжают сюда. */
+/** App picker: apps from other groups are marked and move here when selected. */
 @Composable
 private fun AppsDialog(g: Group, groups: List<Group>, labels: Map<String, String>, onDone: () -> Unit) {
     val ctx = LocalContext.current
@@ -470,7 +470,7 @@ private fun AppsDialog(g: Group, groups: List<Group>, labels: Map<String, String
         },
         confirmButton = {
             TextButton(onClick = {
-                // Одно приложение — только в одной группе.
+                // An app can be in only one group.
                 Groups.save(ctx, Groups.load(ctx).map {
                     if (it.id == g.id) it.copy(packages = selected) else it.copy(packages = it.packages - selected)
                 })
@@ -481,7 +481,7 @@ private fun AppsDialog(g: Group, groups: List<Group>, labels: Map<String, String
     )
 }
 
-// ---------------- Статистика ----------------
+// ---------------- Stats ----------------
 
 private class AppStats(val pkg: String, val time: LongArray, val opens: IntArray, val blocks: IntArray,
                        val skips: IntArray, val hours: Array<LongArray>)
@@ -562,7 +562,7 @@ private fun StatsPage(resumes: Int, labels: Map<String, String>) {
                         Text(Fmt.dur(ctx, totals[day]), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
                     }
                     Bars(values = gs.hourTotals(day).toList(), selected = -1, labels = null, onPick = null)
-                    // Подписи часов: по одной на каждые 6 столбиков, иначе «18» не помещается под одним.
+                    // Hour labels: one per 6 bars, otherwise "18" doesn't fit under a single bar.
                     Row(Modifier.fillMaxWidth()) {
                         listOf("0", "6", "12", "18").forEach {
                             Text(it, style = MaterialTheme.typography.labelSmall,
@@ -603,7 +603,7 @@ private fun TableRow(a: String, b: String, c: String, d: String, e: String, head
     }
 }
 
-/** Столбики: высота по значению, подписи снизу; selected — выделенный столбик. */
+/** Bars: height by value, labels below; selected is the highlighted bar. */
 @Composable
 private fun Bars(values: List<Long>, selected: Int, labels: List<String>?, onPick: ((Int) -> Unit)?) {
     val max = (values.maxOrNull() ?: 0L).coerceAtLeast(1L)
@@ -630,7 +630,7 @@ private fun Bars(values: List<Long>, selected: Int, labels: List<String>?, onPic
     }
 }
 
-// ---------------- Настройки ----------------
+// ---------------- Settings ----------------
 
 private val LANG_TAGS = listOf("", "en", "ru")
 
@@ -640,7 +640,7 @@ private fun SettingsPage(resumes: Int) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {
         item { PageTitle(stringResource(R.string.settings)) }
         if (Build.VERSION.SDK_INT >= 31) item {
-            // Оформление: системное, светлое или тёмное. Выбор запоминает сама система и перерисовывает экраны.
+            // Appearance: system, light or dark. The system stores the choice and redraws the screens.
             Section(stringResource(R.string.theme))
             val um = ctx.getSystemService(android.app.UiModeManager::class.java)
             val modes = intArrayOf(android.app.UiModeManager.MODE_NIGHT_AUTO, android.app.UiModeManager.MODE_NIGHT_NO,

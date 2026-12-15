@@ -9,16 +9,16 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** Форматы времени. */
+/** Time formats. */
 object Fmt {
-    /** 4:12, а от часа — 1:05:00. */
+    /** 4:12, or 1:05:00 from an hour up. */
     fun min(ms: Long): String {
         val s = maxOf(0L, ms) / 1000
         return if (s >= 3600) String.format(Locale.US, "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60)
         else String.format(Locale.US, "%d:%02d", s / 60, s % 60)
     }
 
-    /** 02:04, а от часа — 1:30:00. */
+    /** 02:04, or 1:30:00 from an hour up. */
     fun clock(ms: Long): String {
         val s = maxOf(0L, ms) / 1000
         return if (s >= 3600) String.format(Locale.US, "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60)
@@ -27,7 +27,7 @@ object Fmt {
 
     fun time(t: Long): String = SimpleDateFormat("HH:mm", Locale.US).format(Date(t))
 
-    /** «1 ч 05 мин» / «25 мин». */
+    /** "1 h 05 min" / "25 min". */
     fun dur(c: Context, ms: Long): String {
         val m = ms / 60_000
         return if (m >= 60) c.getString(R.string.dur_hm, (m / 60).toInt(), (m % 60).toInt())
@@ -35,7 +35,7 @@ object Fmt {
     }
 }
 
-/** Журнал в файл files/log.txt (читается через run-as), чтобы разбирать сбои после того, как logcat затёрся. */
+/** Log to files/log.txt (read via run-as) to investigate issues after logcat has rotated. */
 object FileLog {
     private const val MAX = 512 * 1024L
     private var file: File? = null
@@ -65,25 +65,25 @@ object FileLog {
     }
 }
 
-/** Мелкие настройки в SharedPreferences "settings". */
+/** Small settings in SharedPreferences "settings". */
 object Prefs {
     private const val FILE = "settings"
     private val DEFAULT_PACKAGES = setOf("com.instagram.android", "com.instagram.barcelona", "com.reddit.frontpage")
 
     private fun sp(c: Context) = c.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
-    /** Старые настройки до групп — только для переноса в первую группу. */
+    /** Old pre-groups settings, only for migrating into the first group. */
     fun legacyMinutes(c: Context) = sp(c).getInt("minutes", 5)
     fun legacyPackages(c: Context): Set<String> = sp(c).getStringSet("packages", DEFAULT_PACKAGES) ?: DEFAULT_PACKAGES
 
-    /** Оформление: 0 — системное, 1 — светлое, 2 — тёмное. */
+    /** Appearance: 0 = system, 1 = light, 2 = dark. */
     fun theme(c: Context) = sp(c).getInt("theme", 0)
     fun setTheme(c: Context, v: Int) = sp(c).edit().putInt("theme", v).apply()
 
     fun keepAliveWindow(c: Context) = sp(c).getBoolean("keepalive_window", false)
     fun setKeepAliveWindow(c: Context, on: Boolean) = sp(c).edit().putBoolean("keepalive_window", on).apply()
 
-    /** Есть ли Tempus в системном списке HyperOS com.miui.game.allowlist; null — прочитать не удалось. */
+    /** Whether Tempus is on the HyperOS com.miui.game.allowlist; null = couldn't read it. */
     fun inGameAllowlist(c: Context): Boolean? = try {
         val v = android.provider.Settings.System.getString(c.contentResolver, "com.miui.game.allowlist")
         v != null && v.split("_").contains(c.packageName)
@@ -99,8 +99,8 @@ object Prefs {
 }
 
 /**
- * Журнал событий Tempus: блокировки и отказы («Не открывать»).
- * Файл files/stats.txt, строки "время_мс<TAB>пакет<TAB>тип". Хранится 30 дней.
+ * Tempus event log: blocks and declines ("Don't open").
+ * File files/stats.txt, lines "time_ms<TAB>package<TAB>type". Kept for 30 days.
  */
 object Stats {
     const val BLOCK = "block"
@@ -133,7 +133,7 @@ object Stats {
                 if (t >= cutoff) keep.add(line)
                 if (t >= since) out.add(Event(t, p[1], p[2]))
             }
-            // Чистим старое, чтобы файл не рос бесконечно.
+            // Drop old entries so the file doesn't grow forever.
             f.writeText(keep.joinToString("") { it + "\n" })
         } catch (e: Exception) {
             FileLog.e("stats read failed", e)

@@ -24,18 +24,18 @@ import android.view.WindowManager
 import androidx.compose.runtime.mutableStateOf
 import java.io.File
 
-/** Что показывает прозрачный экран GateActivity. */
+/** What the transparent GateActivity shows. */
 sealed interface GateUi {
     data class Picker(val label: String, val group: String, val remaining: Long) : GateUi
     data class Blocked(val head: String, val body: String) : GateUi
 }
 
-/** Общее состояние экрана GateActivity: его меняет сервис, экран только рисует. */
+/** Shared GateActivity state: the service changes it, the screen only draws it. */
 object Gate {
     val ui = mutableStateOf<GateUi?>(null)
 }
 
-/** Сторож: раз в секунду смотрит, что на экране, и показывает попап или блокировку. */
+/** Watcher: once a second checks what's on screen and shows the picker or the block screen. */
 class LimitService : Service() {
     companion object {
         const val TAG = "HourLimit"
@@ -50,7 +50,7 @@ class LimitService : Service() {
         private const val EMPTY = 5_000L
         private const val BLOCK_HOLD = 15_000L
         private const val EVENT_SHOW = 60_000L
-        /** Бюджет сеанса «на всё время»: заведомо больше любого лимита, сеанс кончается вместе с лимитом. */
+        /** Session budget for "all remaining": larger than any limit, so the session ends with the limit. */
         private const val SESSION_ALL = Long.MAX_VALUE / 4
         val CHOICES = intArrayOf(1, 2, 5, 10, 15, 30)
 
@@ -60,13 +60,13 @@ class LimitService : Service() {
             c.startForegroundService(Intent(c, LimitService::class.java))
         }
 
-        // Время на попапе выбора хранится в files/excluded.txt ("начало конец" в мс), чтобы пережить перезапуск.
-        // Храним с полуночи (но не меньше 2 часов) — для часового и дневного лимита.
+        // Time spent on the picker is stored in files/excluded.txt ("start end" in ms) to survive restarts.
+        // Kept since midnight (at least 2 hours) for the hourly and daily limits.
         private fun excludedFile(c: Context) = File(c.filesDir, "excluded.txt")
 
         fun excludedKeepFrom(now: Long) = minOf(now - 2 * Usage.HOUR, Usage.dayStarts(1)[0])
 
-        /** Интервалы попапа из файла; читает и главный экран. */
+        /** Picker intervals from the file; the main screen reads them too. */
         fun readExcluded(c: Context): MutableList<LongArray> {
             val out = ArrayList<LongArray>()
             val cutoff = excludedKeepFrom(System.currentTimeMillis())
@@ -92,16 +92,16 @@ class LimitService : Service() {
     private lateinit var wm: WindowManager
     private lateinit var nm: NotificationManager
 
-    // Прозрачный экран (GateActivity): что показываем — null, "picker" или "blocked".
+    // Transparent screen (GateActivity): what is shown: null, "picker" or "blocked".
     private var overlayKind: String? = null
     private var gate: GateActivity? = null
-    private var gateShown = false             // экран сейчас на переднем плане
+    private var gateShown = false             // the screen is in the foreground
     private var gateRequestedAt = 0L
 
-    // Сессия.
-    private var sessionBudget = 0L            // мс, выбранные в попапе; 0 — сессии нет
-    private var sessionUsed = 0L              // мс в ограниченных приложениях в этой сессии
-    private var lastLimitedSeen = 0L          // когда в последний раз видели ограниченное приложение
+    // Session.
+    private var sessionBudget = 0L            // ms chosen in the picker; 0 = no session
+    private var sessionUsed = 0L              // ms in limited apps during this session
+    private var lastLimitedSeen = 0L          // last time a limited app was seen
     private var lastTick = 0L
     private var warnedMinute = false
     private var lastStatus = ""
@@ -121,11 +121,11 @@ class LimitService : Service() {
     private val weekendStates = HashMap<String, Weekend.State>()
     private var lastWidget = 0L
 
-    // Защита от заморозки.
+    // Freeze protection.
     private var lastAllowCheck = 0L
     private var allowWarned = false
     private var lastScreenOn = false
-    private var keepAlive: View? = null       // невидимое окно 1x1: HyperOS не замораживает приложения с видимым окном
+    private var keepAlive: View? = null       // invisible 1x1 window: HyperOS doesn't freeze apps with a visible window
     private var paused = false
 
     private val tick = object : Runnable {
@@ -135,7 +135,7 @@ class LimitService : Service() {
             } catch (t: Throwable) {
                 FileLog.e("check failed", t)
             }
-            // При выключенном экране проверки не нужны: открыть приложение нельзя. Продолжим по SCREEN_ON.
+            // No checks while the screen is off: nothing can be opened. Resume on SCREEN_ON.
             if (!getSystemService(PowerManager::class.java).isInteractive) {
                 if (!paused) {
                     paused = true
@@ -152,7 +152,7 @@ class LimitService : Service() {
             if (i.action == Intent.ACTION_SCREEN_ON || i.action == Intent.ACTION_USER_PRESENT) {
                 if (paused) FileLog.w("resumed: ${i.action}")
                 paused = false
-                lastTick = System.currentTimeMillis() // пауза — не провал заморозки
+                lastTick = System.currentTimeMillis() // a pause is not a freeze gap
                 handler.removeCallbacks(tick)
                 handler.post(tick)
             }
@@ -177,7 +177,7 @@ class LimitService : Service() {
         FileLog.w("service created, excluded intervals: ${excluded.size}")
     }
 
-    /** Каналы уведомлений; повторный вызов обновляет их названия после смены языка. */
+    /** Notification channels; calling again updates their names after a language change. */
     private fun createChannels() {
         nm.createNotificationChannel(NotificationChannel(CH_STATUS, getString(R.string.channel_status), NotificationManager.IMPORTANCE_LOW))
         nm.createNotificationChannel(NotificationChannel(CH_WARN, getString(R.string.channel_warn), NotificationManager.IMPORTANCE_HIGH))
@@ -186,7 +186,7 @@ class LimitService : Service() {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         createChannels()
-        lastStatus = "" // перерисовать шторку на новом языке
+        lastStatus = "" // redraw the notification in the new language
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -216,9 +216,9 @@ class LimitService : Service() {
         }
     }
 
-    // ---------- защита от заморозки ----------
+    // ---------- freeze protection ----------
 
-    /** Держит окно-страховку в соответствии с переключателем в настройках. */
+    /** Keeps the keep-alive window in sync with the switch in settings. */
     private fun syncKeepAlive() {
         val want = Prefs.keepAliveWindow(this)
         if (want && keepAlive == null) addKeepAlive()
@@ -245,7 +245,7 @@ class LimitService : Service() {
         }
     }
 
-    /** Проверка защиты: есть ли Tempus в списке HyperOS и не было ли провалов в работе. */
+    /** Protection check: is Tempus on the HyperOS allowlist and were there any gaps. */
     private fun checkFreezeGuard(now: Long, gap: Long) {
         val screenOn = getSystemService(PowerManager::class.java).isInteractive
         if (gap > FREEZE_GAP && screenOn && lastScreenOn && keepAlive == null) {
@@ -278,7 +278,7 @@ class LimitService : Service() {
             .build())
     }
 
-    // ---------- основной цикл ----------
+    // ---------- main loop ----------
 
     private fun check() {
         val now = System.currentTimeMillis()
@@ -291,7 +291,7 @@ class LimitService : Service() {
         val groups = Groups.load(this).filter { it.enabled && it.packages.isNotEmpty() }
         val all = Groups.allPackages(groups)
 
-        // Время на попапе выбора не засчитывается: закрытые интервалы + текущий, если попап открыт.
+        // Time on the picker doesn't count: closed intervals plus the current one if the picker is open.
         val keepFrom = excludedKeepFrom(now)
         if (excluded.removeAll { it[1] < keepFrom }) saveExcluded()
         val ex = ArrayList(excluded)
@@ -299,10 +299,10 @@ class LimitService : Service() {
         day.refresh(usm, now, all)
         val raw = Usage.scan(usm, day.scanFrom(now), now, all)
         var fg = raw.foreground
-        // Под попапом приложение на паузе и в событиях его нет — считаем, что человек всё ещё в нём.
+        // Under the picker the app is paused and missing from events: treat the user as still in it.
         val fgReal = fg != null
         if (fg == null && overlayKind == "picker" && pickerPkg != null) fg = pickerPkg
-        // Приложение оказалось поверх нашего экрана (например, через недавние) — показать экран заново.
+        // The app came on top of our screen (e.g. via recents): show the screen again.
         val reopenGate = fgReal && overlayKind != null && !gateShown && now - gateRequestedAt > 2000
 
         var fgGroup: Group? = null
@@ -313,7 +313,7 @@ class LimitService : Service() {
         for (g in groups) {
             val gr = Usage.forGroup(raw, g.packages, g.limitMs, g.dailyLimitMs, ex, now, day)
             results[g.id] = gr
-            // Выходной: лимиты группы не действуют, только перерывы.
+            // Weekend: group limits are off, only breaks.
             if (g.weekendOn(now)) {
                 val ws = Weekend.state(this, g, raw, ex, now, day)
                 weekendStates[g.id] = ws
@@ -325,7 +325,7 @@ class LimitService : Service() {
                 }
                 continue
             }
-            // «Лимит восстановлен» — когда в исчерпанной группе снова есть хотя бы минута.
+            // "Limit restored": when an exhausted group has at least a minute again.
             if (gr.remaining < EMPTY) exhaustedGroups.add(g.id)
             else if (gr.remaining >= Usage.MIN && exhaustedGroups.remove(g.id)) {
                 warn(getString(R.string.warn_again_title), getString(R.string.warn_again_body, g.name, Fmt.min(gr.remaining)))
@@ -336,7 +336,7 @@ class LimitService : Service() {
             }
         }
 
-        // Сессия привязана к группе: сброс после ухода из группы дольше SESSION_GRACE или при входе в другую группу.
+        // A session belongs to a group: reset after leaving it for longer than SESSION_GRACE or entering another group.
         if (fgGroup != null) {
             if (sessionBudget > 0 && fgGroup.id != sessionGroup) {
                 FileLog.w("session reset: switched to group ${fgGroup.id}")
@@ -366,8 +366,8 @@ class LimitService : Service() {
 
         if (fgGroup == null || r == null || fg == null) {
             sentHomeFor = null
-            // Экран блокировки остаётся на рабочем столе, пока не нажмут «Закрыть» (не дольше BLOCK_HOLD),
-            // но сразу уходит, если человек открыл другое приложение.
+            // The block screen stays on the home screen until "Close" is tapped (at most BLOCK_HOLD),
+            // but goes away at once if another app is opened.
             val holdBlocked = overlayKind == "blocked" && now < blockedUntil && (fg == null || fg == homePackage())
             if (!holdBlocked) hideOverlay()
             return
@@ -390,7 +390,7 @@ class LimitService : Service() {
                 else getString(R.string.warn_limit_body, fgGroup.name, again))
                 Stats.add(this, fg, Stats.BLOCK)
             }
-            // Сначала на рабочий стол, потом экран блокировки — чтобы он оказался поверх.
+            // Go home first, then show the block screen, so it ends up on top.
             sendHomeOnce(fg)
             showBlocked(title, body, reopenGate)
             return
@@ -420,7 +420,7 @@ class LimitService : Service() {
         }
     }
 
-    /** Выходной: каждые 30 минут в группе — перерыв на 5 минут с экраном блокировки. */
+    /** Weekend: every 30 minutes in the group, a 5-minute break with the block screen. */
     private fun weekendCheck(fg: String, g: Group, state: Weekend.State, now: Long, reopenGate: Boolean) {
         var ws = state
         if (!ws.onBreak && ws.played >= Weekend.PLAY) {
@@ -463,7 +463,7 @@ class LimitService : Service() {
         sessionBudget = budget
         sessionGroup = sessionGroupPending
         sessionUsed = 0
-        // Для коротких сессий «осталась минута» бессмысленно — сразу помечаем как отправленное.
+        // "1 minute left" makes no sense for short sessions: mark it as already sent.
         warnedMinute = minOf(sessionBudget, lastRemaining) <= 90_000
         lastLimitedSeen = System.currentTimeMillis()
         FileLog.w("session started: ${if (budget == SESSION_ALL) "all" else Fmt.min(budget)}")
@@ -484,11 +484,11 @@ class LimitService : Service() {
         }
     }
 
-    // ---------- прозрачный экран: попап и блокировка ----------
+    // ---------- transparent screen: picker and block ----------
 
     private fun showPicker(label: String, groupName: String, remaining: Long, reopen: Boolean) {
         if (overlayKind == "picker") {
-            // Остаток меняется, пока попап открыт (старое время выходит из часа) — цифра в попапе тоже.
+            // The remaining time changes while the picker is open (old time leaves the hour), so the number updates too.
             val cur = Gate.ui.value
             if (cur is GateUi.Picker && cur.remaining / 1000 != remaining / 1000) Gate.ui.value = cur.copy(remaining = remaining)
             if (reopen) openGate()
@@ -525,8 +525,7 @@ class LimitService : Service() {
         }
     }
 
-    /** Выбор в попапе: минуты или null — «на всё время». */
-    /** Выбор в попапе: минуты или null — «на всё время»: сеанс без своего таймера, до конца лимита группы. */
+    /** Picker choice: minutes, or null for "all remaining": a session without its own timer, until the group limit runs out. */
     fun pick(minutes: Int?) {
         startSessionMs(if (minutes == null) SESSION_ALL else minutes * Usage.MIN)
     }
@@ -542,7 +541,7 @@ class LimitService : Service() {
         hideOverlay()
     }
 
-    /** «Назад» на экране: на попапе — как «Не открывать», на блокировке — как «Закрыть». */
+    /** Back on the screen: on the picker acts as "Don't open", on the block screen as "Close". */
     fun gateBack() {
         when (overlayKind) {
             "picker" -> decline()
@@ -587,9 +586,9 @@ class LimitService : Service() {
         }
     }
 
-    // ---------- уведомления ----------
+    // ---------- notifications ----------
 
-    /** Строка одной группы для шторки. */
+    /** One group's line for the notification. */
     private fun groupLine(g: Group, r: Usage.Result): String {
         weekendStates[g.id]?.let { ws ->
             return if (ws.onBreak) getString(R.string.status_break, g.name, Fmt.time(ws.breakEnd))
@@ -603,7 +602,7 @@ class LimitService : Service() {
             }
         } else getString(R.string.status_left, g.name, Fmt.clock(r.hourRemaining), Fmt.clock(g.limitMs))
         if (r.remaining >= EMPTY && g.dailyMinutes > 0) line += getString(R.string.status_day, Fmt.clock(r.dayRemaining))
-        // Сеанс показываем, только если он кончится раньше лимита: «на всё время» дал бы второй такой же таймер.
+        // Show the session only if it ends before the limit: "all remaining" would give a duplicate timer.
         val sessionLeft = maxOf(0L, sessionBudget - sessionUsed)
         if (sessionBudget > 0 && g.id == sessionGroup && sessionLeft < r.remaining - 1000) {
             line += getString(R.string.status_session, Fmt.clock(sessionLeft))
@@ -618,7 +617,7 @@ class LimitService : Service() {
             main = getString(R.string.status_none)
             all.append(main)
         } else {
-            // В свёрнутом уведомлении — группа открытого приложения (или с активной сессией), иначе первая.
+            // Collapsed notification: the group of the open app (or with an active session), otherwise the first one.
             val head = fgGroup ?: groups.firstOrNull { it.id == sessionGroup } ?: groups[0]
             main = groupLine(head, results.getValue(head.id))
             all.append(main)
@@ -629,8 +628,8 @@ class LimitService : Service() {
         postStatus()
     }
 
-    // Одно уведомление на всё: обычно — тихая строка состояния; на минуту после события («Осталась минута»,
-    // «Лимит израсходован»…) то же уведомление уходит в громкий канал, всплывает и показывает событие.
+    // One notification for everything: normally a quiet status line; for a minute after an event ("1 minute left",
+    // "Limit reached"...) the same notification moves to the loud channel, pops up and shows the event.
     private var statusMain = ""
     private var statusAll = ""
     private var eventTitle = ""
@@ -671,7 +670,7 @@ class LimitService : Service() {
             .setOnlyAlertOnce(true)
             .build()
 
-    /** Событие: показать его в общем уведомлении на минуту, со звуком и всплывающим баннером. */
+    /** Event: show it in the shared notification for a minute, with sound and a heads-up banner. */
     private fun warn(title: String, text: String) {
         FileLog.w("warn: $title / $text")
         eventTitle = title
@@ -684,7 +683,7 @@ class LimitService : Service() {
     private fun openApp(): PendingIntent =
         PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
 
-    // ---------- утилиты ----------
+    // ---------- utilities ----------
 
     private fun label(pkg: String): String = try {
         packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
@@ -692,7 +691,7 @@ class LimitService : Service() {
         pkg
     }
 
-    /** «Выбранные 5 минут в Instagram истекли»; для неровного времени («на всё время») — с точным временем. */
+    /** "Your 5 minutes in Instagram are up"; for uneven time ("all remaining") with the exact time. */
     private fun sessionOverText(label: String, budget: Long): String {
         if (budget % Usage.MIN == 0L) {
             val m = (budget / Usage.MIN).toInt()

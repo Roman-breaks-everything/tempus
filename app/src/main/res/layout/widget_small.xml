@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Внешняя рамка прозрачная: её отступами фон подгоняется под размер папок HyperOS. -->
+<!-- The outer frame is transparent: its padding fits the background to the size of HyperOS folders. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"

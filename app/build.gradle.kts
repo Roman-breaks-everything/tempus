@@ -17,7 +17,7 @@ android {
         versionName = "5.8"
     }
 
-    // Тот же ключ, что у прежних версий, иначе обновление поверх установленного не встанет.
+    // Same key as previous versions, otherwise an update over the installed app fails.
     signingConfigs {
         create("tempus") {
             storeFile = rootProject.file("debug.keystore")
@@ -28,7 +28,7 @@ android {
     }
 
     buildTypes {
-        // Сжатая сборка, но с debuggable: run-as нужен, чтобы читать журнал files/log.txt.
+        // Minified build, but debuggable: run-as is needed to read files/log.txt.
         release {
             isMinifyEnabled = true
             isShrinkResources = true

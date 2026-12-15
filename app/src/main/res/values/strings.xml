@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Попап при входе -->
+    <!-- Picker on open -->
     <string name="picker_body">Open for how long? %1$s: %2$s left.</string>
     <string name="picker_min">%d min</string>
     <string name="picker_all">All remaining — %s</string>
     <string name="picker_skip">Don\'t open</string>
 
-    <!-- Экран блокировки -->
+    <!-- Block screen -->
     <string name="limit_title">Limit reached</string>
     <string name="limit_body">%1$s will be available again at %2$s.</string>
     <string name="session_title">Time\'s up</string>
@@ -17,7 +17,7 @@
     <string name="session_body_time">Your %2$s in %1$s is up.</string>
     <string name="close">Close</string>
 
-    <!-- Шторка -->
+    <!-- Notification -->
     <string name="status_left">%1$s: %2$s of %3$s left</string>
     <string name="status_session"> · session: %s left</string>
     <string name="status_closed">%1$s: available at %2$s</string>
@@ -27,7 +27,7 @@
     <string name="channel_status">Time left</string>
     <string name="channel_warn">Limit alerts</string>
 
-    <!-- Предупреждения -->
+    <!-- Alerts -->
     <string name="warn_minute_title">1 minute left</string>
     <string name="warn_minute_body">%s closes in a minute.</string>
     <string name="warn_limit_body">%1$s: available at %2$s.</string>
@@ -38,7 +38,7 @@
     <string name="guard_list_title">Tempus may get stopped</string>
     <string name="guard_list_body">Tempus is no longer on the HyperOS allowlist. Turn on protection in settings, or connect the phone to a computer to add it back.</string>
 
-    <!-- Главный экран -->
+    <!-- Main screen -->
     <string name="main_running">When you open an app from a group, Tempus will ask how long to open it for.</string>
     <string name="main_no_perms">Permissions missing.</string>
     <string name="perm_usage">Usage access</string>
@@ -47,7 +47,7 @@
     <string name="tab_stats">Stats</string>
     <string name="settings">Settings</string>
 
-    <!-- Группы -->
+    <!-- Groups -->
     <string name="group_minutes">%d min per hour</string>
     <string name="group_no_apps">No apps selected</string>
     <string name="group_apps">Apps</string>
@@ -65,7 +65,7 @@
     <string name="default_group">Social</string>
     <string name="new_group">Group %d</string>
 
-    <!-- Статистика -->
+    <!-- Stats -->
     <string name="stats_no_access">No usage access.</string>
     <string name="loading">Loading…</string>
     <string name="stats_group">%1$s · %2$d min per hour</string>
@@ -81,7 +81,7 @@
     <string name="dur_hm">%1$d h %2$02d min</string>
     <string name="dur_m">%d min</string>
 
-    <!-- Настройки -->
+    <!-- Settings -->
     <string name="language">Language</string>
     <string name="language_system">System</string>
     <string name="guard">Freeze protection</string>
@@ -95,7 +95,7 @@
     <string name="about_icon">Icon: “Hourglass” (Lorc) and “Death Skull” (sbed), game-icons.net, CC BY 3.0.</string>
     <string name="version">Version %s</string>
 
-    <!-- Дневной лимит -->
+    <!-- Daily limit -->
     <string name="limit_day_title">Daily limit reached</string>
     <string name="limit_day_body">%1$s will be available again tomorrow.</string>
     <string name="warn_limit_day_body">%1$s: available tomorrow.</string>
@@ -114,7 +114,7 @@
     <string name="hour_limit_label">Hourly limit</string>
     <string name="returns_at">+%1$s back at %2$s</string>
 
-    <!-- Выходной -->
+    <!-- Weekend -->
     <string name="break_title">Take a break for 5 minutes!</string>
     <string name="status_break">%1$s: break until %2$s</string>
     <string name="status_weekend">%1$s: weekend · break in %2$s</string>
@@ -124,11 +124,11 @@
     <string name="row_break">Until break</string>
     <string name="break_until">Break until %s</string>
 
-    <!-- Виджет -->
+    <!-- Widget -->
     <string name="widget_title">Screen time today</string>
     <string name="widget_desc">Total screen time and time in each group today</string>
 
-    <!-- Оформление -->
+    <!-- Appearance -->
     <string name="theme">Appearance</string>
     <string name="theme_system">System</string>
     <string name="theme_light">Light</string>

@@ -3,9 +3,9 @@ package am.hourlimit
 import android.content.Context
 
 /**
- * Режим «Выходной»: в отмеченные дни часовой и дневной лимиты группы не действуют.
- * Вместо них — после каждых 30 минут в приложениях группы перерыв на 5 минут.
- * Счёт 30 минут идёт с конца последнего перерыва (или с полуночи).
+ * Weekend mode: on selected days the group's hourly and daily limits are off.
+ * Instead, after every 30 minutes in the group's apps there is a 5-minute break.
+ * The 30 minutes are counted from the end of the last break (or from midnight).
  */
 object Weekend {
     const val PLAY = 30 * Usage.MIN
@@ -13,7 +13,7 @@ object Weekend {
 
     class State(val breakEnd: Long, val played: Long, now: Long) {
         val onBreak = now < breakEnd
-        /** Сколько ещё можно до перерыва. */
+        /** Time left until the break. */
         val left get() = maxOf(0L, PLAY - played)
     }
 
@@ -27,7 +27,7 @@ object Weekend {
         return end
     }
 
-    /** Состояние группы: идёт ли перерыв и сколько наиграно с конца прошлого перерыва. */
+    /** Group state: whether a break is on and how much was used since the last break. */
     fun state(c: Context, g: Group, raw: Usage.Raw, excluded: List<LongArray>?, now: Long, day: Usage.Day?): State {
         val end = breakEnd(c, g.id)
         val from = maxOf(day?.dayStart ?: Usage.dayStarts(1)[0], end)

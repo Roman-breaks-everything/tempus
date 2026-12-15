@@ -11,7 +11,7 @@ import android.view.View
 import android.widget.RemoteViews
 import java.util.concurrent.Executors
 
-/** Виджет: экранное время за сегодня и время каждой группы. Обновляет сервис раз в минуту, пока экран включён. */
+/** Widget: screen time today and time per group. The service updates it once a minute while the screen is on. */
 object Widget {
     private val worker = Executors.newSingleThreadExecutor()
     private val ROWS = intArrayOf(R.id.row0, R.id.row1, R.id.row2, R.id.row3, R.id.row4, R.id.row5, R.id.row6, R.id.row7)
@@ -19,7 +19,7 @@ object Widget {
     private val NAMES = intArrayOf(R.id.name0, R.id.name1, R.id.name2, R.id.name3, R.id.name4, R.id.name5, R.id.name6, R.id.name7)
     private val TIMES = intArrayOf(R.id.time0, R.id.time1, R.id.time2, R.id.time3, R.id.time4, R.id.time5, R.id.time6, R.id.time7)
 
-    /** Строка виджета: группа (с точкой) или приложение группы (с отступом). */
+    /** Widget line: a group (with a dot) or an app of the group (indented). */
     private class Line(val name: String, val time: Long, val group: Boolean)
 
     fun updateAsync(c: Context) {
@@ -46,15 +46,15 @@ object Widget {
             val raw = Usage.scan(usm, dayStart, now, null)
             val skip = setOf(c.packageName, "com.android.systemui", homePackage(c))
             total = raw.byPkg.filterKeys { it !in skip }.values.sumOf { list -> list.sumOf { it[1] - maxOf(it[0], dayStart) } }
-            // Группа и под ней её приложения — от самого используемого к наименее, без нулевых.
+            // A group followed by its apps, most used first, skipping zero.
             for (g in Groups.load(c).filter { it.enabled && it.packages.isNotEmpty() }) {
                 val all = g.packages.map { p -> p to (raw.byPkg[p]?.sumOf { it[1] - maxOf(it[0], dayStart) } ?: 0L) }
                 lines.add(Line(g.name, all.sumOf { it.second }, true))
                 for ((p, t) in all.filter { it.second >= Usage.MIN }.sortedByDescending { it.second }) lines.add(Line(label(c, p), t, false))
             }
         }
-        // Вид зависит от размера. Фон подгоняем под папки HyperOS: ячейка лаунчера выше, чем широка,
-        // поэтому сверху и снизу оставляем прозрачные поля, чтобы 2×2 был квадратом, как папка.
+        // The look depends on size. The background matches HyperOS folders: the launcher cell is taller than wide,
+        // so transparent margins are left at top and bottom to keep 2x2 square, like a folder.
         val density = c.resources.displayMetrics.density
         for (id in ids) {
             val o = awm.getAppWidgetOptions(id)
@@ -64,17 +64,17 @@ object Widget {
             var pad = 0
             var heightDp = 0f
             if (w > 0 && h > 0) {
-                // Папка 2×2 на HyperOS квадратная, а ячейка 2×2 под виджет — 137.5×154: берём ту же пропорцию.
+                // A 2x2 HyperOS folder is square, while a 2x2 widget cell is 137.5x154: use the same ratio.
                 val target = h * 137.5f / 154f
                 pad = ((h - target) / 2 * dpr).toInt()
                 heightDp = target * dpr / density
             }
             val small = heightDp in 1f..99f
-            // Шапка ~84dp, строка ~20dp.
+            // Header ~84dp, row ~20dp.
             val rows = if (heightDp <= 0f) 3 else ((heightDp - 84) / 20).toInt().coerceIn(1, ROWS.size)
             val v = views(c, small, total, lines.take(rows))
             v.setViewPadding(R.id.widget_root, 0, pad, 0, pad)
-            // Лаунчер HyperOS сам рисует стекло, как у папок, — тогда своя подложка не нужна.
+            // If the HyperOS launcher draws folder-style glass itself, our own background is not needed.
             val launcherBlur = o.getBoolean("background_blur_enable", false)
             if (launcherBlur) v.setInt(R.id.widget_bg, "setBackgroundResource", 0)
             FileLog.w("widget $id: ${w.toInt()}x${h.toInt()} launcher blur=$launcherBlur")
@@ -96,7 +96,7 @@ object Widget {
                 continue
             }
             v.setViewVisibility(ROWS[i], View.VISIBLE)
-            // У приложения точка скрыта, но место под неё остаётся — получается отступ под названием группы.
+            // Apps have the dot hidden but its space kept, which indents them under the group name.
             v.setViewVisibility(DOTS[i], if (l.group) View.VISIBLE else View.INVISIBLE)
             v.setTextViewText(NAMES[i], l.name)
             v.setTextViewText(TIMES[i], Fmt.dur(c, l.time))
@@ -104,7 +104,7 @@ object Widget {
             v.setTextViewTextSize(NAMES[i], android.util.TypedValue.COMPLEX_UNIT_SP, size)
             v.setTextViewTextSize(TIMES[i], android.util.TypedValue.COMPLEX_UNIT_SP, size)
             val color = if (l.group) R.color.widget_text else R.color.widget_sub
-            // С Android 12 цвет по теме берёт сам лаунчер; на старых — по теме на момент обновления.
+            // From Android 12 the launcher resolves the color for the theme; on older versions, the theme at update time.
             if (android.os.Build.VERSION.SDK_INT >= 31) v.setColorStateList(NAMES[i], "setTextColor", color)
             else v.setTextColor(NAMES[i], c.getColor(color))
         }

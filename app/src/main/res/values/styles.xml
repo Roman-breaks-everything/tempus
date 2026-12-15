@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Прозрачный экран поверх приложения: попап выбора и экран блокировки. Затемнение рисуем сами. -->
+    <!-- Transparent screen over the app: picker and block screen. The dim is drawn by the app. -->
     <style name="Gate" parent="@android:style/Theme.DeviceDefault.DayNight">
         <item name="android:windowIsTranslucent">true</item>
         <item name="android:windowBackground">@android:color/transparent</item>
@@ -9,7 +9,7 @@
         <item name="android:backgroundDimEnabled">false</item>
         <item name="android:windowAnimationStyle">@android:style/Animation.Dialog</item>
     </style>
-    <!-- Главный экран на Compose: без системной шапки. -->
+    <!-- Compose main screen: no system action bar. -->
     <style name="Main" parent="@android:style/Theme.DeviceDefault.DayNight">
         <item name="android:windowActionBar">false</item>
         <item name="android:windowNoTitle">true</item>

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="ic_launcher_bg">#161412</color>
-    <!-- Виджет, светлая тема: плотное светлое стекло и тёмный текст — читается на любых обоях (обои HyperOS не сообщают свои цвета). -->
+    <!-- Widget, light theme: dense light glass and dark text, readable on any wallpaper (HyperOS wallpapers don't report their colors). -->
     <color name="widget_glass_top">#B3F5F5F7</color>
     <color name="widget_glass_bottom">#B3F5F5F7</color>
     <color name="widget_glass_edge">#00000000</color>
