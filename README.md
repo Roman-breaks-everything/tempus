@@ -1,0 +1,35 @@
+# Tempus
+
+Screen-time limiter for Android, built for Xiaomi HyperOS. English and Russian UI.
+
+- **Groups of apps** with a limit per rolling hour and an optional daily limit.
+- **Ask before opening:** when you open an app from a group, Tempus asks how long to open it for.
+- **Weekend mode:** on chosen days the limits are off; after every 30 minutes in the group, a 5-minute break.
+- **Stats** by day, by hour and by app.
+- **Home screen widget:** screen time today and time in each group.
+- **Light, dark or system appearance.**
+
+<p>
+  <img src="screenshots/groups.png" width="200">
+  <img src="screenshots/group_settings.png" width="200">
+  <img src="screenshots/stats.png" width="200">
+  <img src="screenshots/settings.png" width="200">
+</p>
+<p>
+  <img src="screenshots/picker.png" width="260">
+  <img src="screenshots/break.png" width="260">
+  <img src="screenshots/widget.png" width="160">
+  <img src="screenshots/widget_dark.png" width="160">
+</p>
+
+## Build
+
+```
+./gradlew assembleRelease
+```
+
+Needs JDK 17+ and Android SDK 37. Min Android 10.
+
+## Permissions
+
+Usage access (to see which app is open) and display over other apps (to show the prompt and the block screen). On HyperOS, also allow autostart and set battery to “No restrictions”, otherwise the system may pause Tempus.
