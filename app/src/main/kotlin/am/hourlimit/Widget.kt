@@ -104,7 +104,7 @@ object Widget {
             v.setTextViewTextSize(NAMES[i], android.util.TypedValue.COMPLEX_UNIT_SP, size)
             v.setTextViewTextSize(TIMES[i], android.util.TypedValue.COMPLEX_UNIT_SP, size)
             val color = if (l.group) R.color.widget_text else R.color.widget_sub
-            // С Android 12 цвет берёт сам лаунчер по своей теме, на старых — по теме на момент обновления.
+            // С Android 12 цвет по теме берёт сам лаунчер; на старых — по теме на момент обновления.
             if (android.os.Build.VERSION.SDK_INT >= 31) v.setColorStateList(NAMES[i], "setTextColor", color)
             else v.setTextColor(NAMES[i], c.getColor(color))
         }
