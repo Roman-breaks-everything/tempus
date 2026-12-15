@@ -64,17 +64,20 @@ object Widget {
             var pad = 0
             var heightDp = 0f
             if (w > 0 && h > 0) {
-                val cols = maxOf(1, Math.round(w / 70f))
-                val rowsSpan = maxOf(1, Math.round(h / 77f))
-                val target = minOf(h, rowsSpan * w / cols)
+                // Папка 2×2 на HyperOS квадратная, а ячейка 2×2 под виджет — 137.5×154: берём ту же пропорцию.
+                val target = h * 137.5f / 154f
                 pad = ((h - target) / 2 * dpr).toInt()
                 heightDp = target * dpr / density
             }
             val small = heightDp in 1f..99f
-            // Шапка ~83dp, строка ~20dp.
-            val rows = if (heightDp <= 0f) 3 else ((heightDp - 83) / 20).toInt().coerceIn(1, ROWS.size)
+            // Шапка ~84dp, строка ~20dp.
+            val rows = if (heightDp <= 0f) 3 else ((heightDp - 84) / 20).toInt().coerceIn(1, ROWS.size)
             val v = views(c, small, total, lines.take(rows))
             v.setViewPadding(R.id.widget_root, 0, pad, 0, pad)
+            // Лаунчер HyperOS сам рисует стекло, как у папок, — тогда своя подложка не нужна.
+            val launcherBlur = o.getBoolean("background_blur_enable", false)
+            if (launcherBlur) v.setInt(R.id.widget_bg, "setBackgroundResource", 0)
+            FileLog.w("widget $id: ${w.toInt()}x${h.toInt()} launcher blur=$launcherBlur")
             awm.updateAppWidget(id, v)
         }
     }
