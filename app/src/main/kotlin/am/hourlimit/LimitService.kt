@@ -49,6 +49,7 @@ class LimitService : Service() {
         private const val SESSION_GRACE = 30_000L
         private const val EMPTY = 5_000L
         private const val BLOCK_HOLD = 15_000L
+        private const val EVENT_SHOW = 60_000L
         /** Бюджет сеанса «на всё время»: заведомо больше любого лимита, сеанс кончается вместе с лимитом. */
         private const val SESSION_ALL = Long.MAX_VALUE / 4
         val CHOICES = intArrayOf(1, 2, 5, 10, 15, 30)
@@ -164,6 +165,7 @@ class LimitService : Service() {
         wm = getSystemService(WINDOW_SERVICE) as WindowManager
         nm = getSystemService(NotificationManager::class.java)
         createChannels()
+        nm.cancel(NOTIF_WARN)
         startForeground(NOTIF_STATUS, statusNotif("Tempus", getString(R.string.status_starting), ""),
             ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
         lastTick = System.currentTimeMillis()
@@ -332,6 +334,7 @@ class LimitService : Service() {
         }
 
         updateStatus(groups, results, fgGroup)
+        if (eventUntil in 1..now) { eventUntil = 0; postStatus() }
         if (r != null) lastRemaining = r.remaining
         if (now - lastBeat > 15_000 || fg.toString() != lastFg) {
             lastBeat = now
@@ -568,10 +571,40 @@ class LimitService : Service() {
             all.append(main)
             for (g in groups) if (g.id != head.id) all.append('\n').append(groupLine(g, results.getValue(g.id)))
         }
-        val key = "$main|$all"
+        statusMain = main
+        statusAll = all.toString()
+        postStatus()
+    }
+
+    // Одно уведомление на всё: обычно — тихая строка состояния; на минуту после события («Осталась минута»,
+    // «Лимит израсходован»…) то же уведомление уходит в громкий канал, всплывает и показывает событие.
+    private var statusMain = ""
+    private var statusAll = ""
+    private var eventTitle = ""
+    private var eventText = ""
+    private var eventUntil = 0L
+    private var eventAlerted = false
+
+    private fun postStatus() {
+        val now = System.currentTimeMillis()
+        val event = now < eventUntil
+        val key = if (event) "E|$eventTitle|$eventText|$statusAll|$eventAlerted" else "S|$statusMain|$statusAll"
         if (key == lastStatus) return
         lastStatus = key
-        nm.notify(NOTIF_STATUS, statusNotif("Tempus", main, all.toString()))
+        val n = if (event) {
+            val alert = !eventAlerted
+            eventAlerted = true
+            Notification.Builder(this, CH_WARN)
+                .setSmallIcon(R.drawable.ic_stat)
+                .setContentTitle(eventTitle)
+                .setContentText(eventText)
+                .setStyle(Notification.BigTextStyle().bigText(eventText + if (statusAll.isEmpty()) "" else "\n\n" + statusAll))
+                .setContentIntent(openApp())
+                .setOngoing(true)
+                .setOnlyAlertOnce(!alert)
+                .build()
+        } else statusNotif("Tempus", statusMain, statusAll)
+        nm.notify(NOTIF_STATUS, n)
     }
 
     private fun statusNotif(title: String, text: String, big: String): Notification =
@@ -585,15 +618,14 @@ class LimitService : Service() {
             .setOnlyAlertOnce(true)
             .build()
 
+    /** Событие: показать его в общем уведомлении на минуту, со звуком и всплывающим баннером. */
     private fun warn(title: String, text: String) {
         FileLog.w("warn: $title / $text")
-        nm.notify(NOTIF_WARN, Notification.Builder(this, CH_WARN)
-            .setSmallIcon(R.drawable.ic_stat)
-            .setContentTitle(title)
-            .setContentText(text)
-            .setContentIntent(openApp())
-            .setAutoCancel(true)
-            .build())
+        eventTitle = title
+        eventText = text
+        eventUntil = System.currentTimeMillis() + EVENT_SHOW
+        eventAlerted = false
+        postStatus()
     }
 
     private fun openApp(): PendingIntent =
