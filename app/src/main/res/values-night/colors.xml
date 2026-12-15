@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Виджет, тёмная тема: почти непрозрачное тёмное стекло, как папки HyperOS (на сером 128 папка даёт 60). -->
+    <color name="widget_glass_top">#ED373737</color>
+    <color name="widget_glass_bottom">#ED373737</color>
+    <color name="widget_text">#F5F6F8</color>
+    <color name="widget_sub">#B3F5F6F8</color>
+    <color name="widget_line">#26FFFFFF</color>
+    <color name="widget_accent">#88C0D0</color>
+</resources>
