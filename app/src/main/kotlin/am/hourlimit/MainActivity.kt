@@ -639,6 +639,26 @@ private fun SettingsPage(resumes: Int) {
     val ctx = LocalContext.current
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {
         item { PageTitle(stringResource(R.string.settings)) }
+        if (Build.VERSION.SDK_INT >= 31) item {
+            // Оформление: системное, светлое или тёмное. Выбор запоминает сама система и перерисовывает экраны.
+            Section(stringResource(R.string.theme))
+            val um = ctx.getSystemService(android.app.UiModeManager::class.java)
+            val modes = intArrayOf(android.app.UiModeManager.MODE_NIGHT_AUTO, android.app.UiModeManager.MODE_NIGHT_NO,
+                android.app.UiModeManager.MODE_NIGHT_YES)
+            var cur by remember { mutableIntStateOf(Prefs.theme(ctx)) }
+            TempusCard {
+                listOf(R.string.theme_system, R.string.theme_light, R.string.theme_dark).forEachIndexed { i, name ->
+                    Row(Modifier.fillMaxWidth().selectable(selected = cur == i) {
+                        cur = i
+                        Prefs.setTheme(ctx, i)
+                        um.setApplicationNightMode(modes[i])
+                    }, verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(selected = cur == i, onClick = null, modifier = Modifier.padding(8.dp))
+                        Text(stringResource(name), style = MaterialTheme.typography.bodyLarge)
+                    }
+                }
+            }
+        }
         if (Build.VERSION.SDK_INT >= 33) item {
             Section(stringResource(R.string.language))
             val lm = ctx.getSystemService(LocaleManager::class.java)

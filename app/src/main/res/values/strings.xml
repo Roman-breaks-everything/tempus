@@ -127,4 +127,10 @@
     <!-- Виджет -->
     <string name="widget_title">Screen time today</string>
     <string name="widget_desc">Total screen time and time in each group today</string>
+
+    <!-- Оформление -->
+    <string name="theme">Appearance</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
 </resources>

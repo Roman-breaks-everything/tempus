@@ -76,6 +76,10 @@ object Prefs {
     fun legacyMinutes(c: Context) = sp(c).getInt("minutes", 5)
     fun legacyPackages(c: Context): Set<String> = sp(c).getStringSet("packages", DEFAULT_PACKAGES) ?: DEFAULT_PACKAGES
 
+    /** Оформление: 0 — системное, 1 — светлое, 2 — тёмное. */
+    fun theme(c: Context) = sp(c).getInt("theme", 0)
+    fun setTheme(c: Context, v: Int) = sp(c).edit().putInt("theme", v).apply()
+
     fun keepAliveWindow(c: Context) = sp(c).getBoolean("keepalive_window", false)
     fun setKeepAliveWindow(c: Context, on: Boolean) = sp(c).edit().putBoolean("keepalive_window", on).apply()
 

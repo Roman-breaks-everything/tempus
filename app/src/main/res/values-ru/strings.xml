@@ -129,4 +129,10 @@
     <!-- Виджет -->
     <string name="widget_title">Экранное время сегодня</string>
     <string name="widget_desc">Общее экранное время и время каждой группы за сегодня</string>
+
+    <!-- Оформление -->
+    <string name="theme">Оформление</string>
+    <string name="theme_system">Системное</string>
+    <string name="theme_light">Светлое</string>
+    <string name="theme_dark">Тёмное</string>
 </resources>
