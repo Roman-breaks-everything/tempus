@@ -14,9 +14,13 @@ import java.util.concurrent.Executors
 /** Виджет: экранное время за сегодня и время каждой группы. Обновляет сервис раз в минуту, пока экран включён. */
 object Widget {
     private val worker = Executors.newSingleThreadExecutor()
-    private val ROWS = intArrayOf(R.id.row0, R.id.row1, R.id.row2, R.id.row3)
-    private val NAMES = intArrayOf(R.id.name0, R.id.name1, R.id.name2, R.id.name3)
-    private val TIMES = intArrayOf(R.id.time0, R.id.time1, R.id.time2, R.id.time3)
+    private val ROWS = intArrayOf(R.id.row0, R.id.row1, R.id.row2, R.id.row3, R.id.row4, R.id.row5, R.id.row6, R.id.row7)
+    private val DOTS = intArrayOf(R.id.dot0, R.id.dot1, R.id.dot2, R.id.dot3, R.id.dot4, R.id.dot5, R.id.dot6, R.id.dot7)
+    private val NAMES = intArrayOf(R.id.name0, R.id.name1, R.id.name2, R.id.name3, R.id.name4, R.id.name5, R.id.name6, R.id.name7)
+    private val TIMES = intArrayOf(R.id.time0, R.id.time1, R.id.time2, R.id.time3, R.id.time4, R.id.time5, R.id.time6, R.id.time7)
+
+    /** Строка виджета: группа (с точкой) или приложение группы (с отступом). */
+    private class Line(val name: String, val time: Long, val group: Boolean)
 
     fun updateAsync(c: Context) {
         val app = c.applicationContext
@@ -36,24 +40,46 @@ object Widget {
         val now = System.currentTimeMillis()
         val dayStart = Usage.dayStarts(1)[0]
         var total = -1L
-        val groupTimes = ArrayList<Pair<String, Long>>()
+        val lines = ArrayList<Line>()
         if (hasUsageAccess(c)) {
             val usm = c.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
             val raw = Usage.scan(usm, dayStart, now, null)
             val skip = setOf(c.packageName, "com.android.systemui", homePackage(c))
             total = raw.byPkg.filterKeys { it !in skip }.values.sumOf { list -> list.sumOf { it[1] - maxOf(it[0], dayStart) } }
+            // Группа и под ней её приложения — от самого используемого к наименее, без нулевых.
             for (g in Groups.load(c).filter { it.enabled && it.packages.isNotEmpty() }) {
-                groupTimes.add(g.name to g.packages.sumOf { p -> raw.byPkg[p]?.sumOf { it[1] - maxOf(it[0], dayStart) } ?: 0L })
+                val all = g.packages.map { p -> p to (raw.byPkg[p]?.sumOf { it[1] - maxOf(it[0], dayStart) } ?: 0L) }
+                lines.add(Line(g.name, all.sumOf { it.second }, true))
+                for ((p, t) in all.filter { it.second >= Usage.MIN }.sortedByDescending { it.second }) lines.add(Line(label(c, p), t, false))
             }
         }
-        // Вид зависит от размера: в один ряд — только общее время, выше — ещё и группы.
+        // Вид зависит от размера. Фон подгоняем под папки HyperOS: ячейка лаунчера выше, чем широка,
+        // поэтому сверху и снизу оставляем прозрачные поля, чтобы 2×2 был квадратом, как папка.
+        val density = c.resources.displayMetrics.density
         for (id in ids) {
-            val h = awm.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0)
-            awm.updateAppWidget(id, views(c, h in 1..99, total, groupTimes))
+            val o = awm.getAppWidgetOptions(id)
+            val w = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0).toFloat()
+            val h = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0).toFloat()
+            val dpr = (o.get("appWidgetHostDpr") as? Number)?.toFloat() ?: density
+            var pad = 0
+            var heightDp = 0f
+            if (w > 0 && h > 0) {
+                val cols = maxOf(1, Math.round(w / 70f))
+                val rowsSpan = maxOf(1, Math.round(h / 77f))
+                val target = minOf(h, rowsSpan * w / cols)
+                pad = ((h - target) / 2 * dpr).toInt()
+                heightDp = target * dpr / density
+            }
+            val small = heightDp in 1f..99f
+            // Шапка ~83dp, строка ~20dp.
+            val rows = if (heightDp <= 0f) 3 else ((heightDp - 83) / 20).toInt().coerceIn(1, ROWS.size)
+            val v = views(c, small, total, lines.take(rows))
+            v.setViewPadding(R.id.widget_root, 0, pad, 0, pad)
+            awm.updateAppWidget(id, v)
         }
     }
 
-    private fun views(c: Context, small: Boolean, total: Long, groupTimes: List<Pair<String, Long>>): RemoteViews {
+    private fun views(c: Context, small: Boolean, total: Long, lines: List<Line>): RemoteViews {
         val v = RemoteViews(c.packageName, if (small) R.layout.widget_small else R.layout.widget)
         v.setOnClickPendingIntent(R.id.widget_root,
             PendingIntent.getActivity(c, 0, Intent(c, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE))
@@ -61,16 +87,31 @@ object Widget {
         v.setTextViewText(R.id.total, if (total < 0) "—" else Fmt.dur(c, total))
         if (small) return v
         for (i in ROWS.indices) {
-            val g = groupTimes.getOrNull(i)
-            if (g == null) {
+            val l = lines.getOrNull(i)
+            if (l == null) {
                 v.setViewVisibility(ROWS[i], View.GONE)
                 continue
             }
             v.setViewVisibility(ROWS[i], View.VISIBLE)
-            v.setTextViewText(NAMES[i], g.first)
-            v.setTextViewText(TIMES[i], Fmt.dur(c, g.second))
+            // У приложения точка скрыта, но место под неё остаётся — получается отступ под названием группы.
+            v.setViewVisibility(DOTS[i], if (l.group) View.VISIBLE else View.INVISIBLE)
+            v.setTextViewText(NAMES[i], l.name)
+            v.setTextViewText(TIMES[i], Fmt.dur(c, l.time))
+            val size = if (l.group) 13f else 12f
+            v.setTextViewTextSize(NAMES[i], android.util.TypedValue.COMPLEX_UNIT_SP, size)
+            v.setTextViewTextSize(TIMES[i], android.util.TypedValue.COMPLEX_UNIT_SP, size)
+            val color = if (l.group) R.color.widget_text else R.color.widget_sub
+            // С Android 12 цвет берёт сам лаунчер по своей теме, на старых — по теме на момент обновления.
+            if (android.os.Build.VERSION.SDK_INT >= 31) v.setColorStateList(NAMES[i], "setTextColor", color)
+            else v.setTextColor(NAMES[i], c.getColor(color))
         }
         return v
+    }
+
+    private fun label(c: Context, pkg: String): String = try {
+        c.packageManager.getApplicationLabel(c.packageManager.getApplicationInfo(pkg, 0)).toString()
+    } catch (_: Throwable) {
+        pkg
     }
 
     private fun homePackage(c: Context): String {
