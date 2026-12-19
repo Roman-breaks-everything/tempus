@@ -536,9 +536,15 @@ class LimitService : Service() {
     }
 
     fun decline() {
-        pickerPkg?.let { Stats.add(this, it, Stats.DECLINE) }
+        val pkg = pickerPkg
+        pkg?.let { Stats.add(this, it, Stats.DECLINE) }
         hideOverlay()
-        goHome()
+        if (pkg == Shorts.PKG) {
+            // Leave only the Shorts player. Our screen has to go away first: the app underneath must be the
+            // active window again. Until then ignore the player, or it would bring the picker right back.
+            Shorts.ignoreFor(3000)
+            handler.postDelayed({ if (!Shorts.close()) goHome() }, 400)
+        } else goHome()
     }
 
     fun dismissBlocked() {

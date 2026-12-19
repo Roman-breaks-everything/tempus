@@ -103,7 +103,20 @@ object Shorts {
     }
 
     /** Leave the Shorts player without leaving the app. */
-    fun close(): Boolean = service?.closeShorts() ?: false
+    fun close(): Boolean {
+        // The page needs a moment to change: don't treat the old one as Shorts again.
+        ignoreFor(3000)
+        return service?.closeShorts() ?: false
+    }
+
+    @Volatile private var ignoreUntil = 0L
+
+    /** Ignore the Shorts player for a while (while it is being closed). */
+    fun ignoreFor(ms: Long) {
+        ignoreUntil = android.os.SystemClock.elapsedRealtime() + ms
+    }
+
+    fun ignored() = android.os.SystemClock.elapsedRealtime() < ignoreUntil
 
     // ---------- service switch ----------
 

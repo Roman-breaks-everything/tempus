@@ -78,7 +78,7 @@ class ShortsService : AccessibilityService() {
     private fun detect(): String? {
         if (!getSystemService(PowerManager::class.java).isInteractive) return null
         // The transparent picker/block screen doesn't become the active window, so ask directly.
-        if (Shorts.covered) return null
+        if (Shorts.covered || Shorts.ignored()) return null
         val root = rootInActiveWindow ?: return null
         return when (root.packageName?.toString()) {
             YT -> if (YT_IDS.any { id -> root.findAccessibilityNodeInfosByViewId("$YT:id/$id").any { it.isVisibleToUser } }) YT else null
