@@ -14,7 +14,7 @@ android {
         minSdk = 29
         targetSdk = 36
         versionCode = 35
-        versionName = "5.9-probe"
+        versionName = "5.9"
     }
 
     // Same key as previous versions, otherwise an update over the installed app fails.

@@ -135,4 +135,17 @@
     <string name="theme_dark">Dark</string>
     <string name="shorts_service_label">Tempus: Shorts limit</string>
     <string name="shorts_service_desc">Detects when the YouTube Shorts player is on screen (YouTube app and browser) to count time and apply the limit. Does not read other apps.</string>
+    <string name="shorts">YouTube Shorts</string>
+    <string name="shorts_state_on">The Shorts service is on. Add “YouTube Shorts” to a group to limit it.</string>
+    <string name="shorts_state_off">The Shorts service is off: Shorts is not counted or limited.</string>
+    <string name="shorts_state_paused">The Shorts service is paused and will turn back on by itself.</string>
+    <string name="shorts_no_group">“YouTube Shorts” is not in any group yet: pick it in a group’s app list.</string>
+    <string name="shorts_switch">Shorts service</string>
+    <string name="shorts_pause">Turn off for %1$d minutes</string>
+    <string name="shorts_pause_left">Back on in %1$s · tap to turn on now</string>
+    <string name="shorts_hint">Some banking apps refuse to open while any accessibility service is on. Turn the service off before opening them.</string>
+    <string name="shorts_no_permission">Tempus cannot switch its service by itself. Grant it once from a computer: adb shell pm grant am.hourlimit android.permission.WRITE_SECURE_SETTINGS. Or switch “Tempus: Shorts limit” in the accessibility settings.</string>
+    <string name="shorts_open_settings">Open accessibility settings</string>
+    <string name="shorts_status_off">Shorts service is off</string>
+    <string name="shorts_status_paused">Shorts service paused until %1$s</string>
 </resources>

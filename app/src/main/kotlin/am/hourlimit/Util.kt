@@ -9,6 +9,11 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+/** Application context for code that has no Context at hand (set by the first component that starts). */
+object App {
+    @Volatile var ctx: Context? = null
+}
+
 /** Time formats. */
 object Fmt {
     /** 4:12, or 1:05:00 from an hour up. */
@@ -41,6 +46,7 @@ object FileLog {
     private var file: File? = null
 
     @Synchronized fun init(c: Context) {
+        App.ctx = c.applicationContext
         file = File(c.filesDir, "log.txt")
     }
 

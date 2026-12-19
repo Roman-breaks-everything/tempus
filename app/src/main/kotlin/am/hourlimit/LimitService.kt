@@ -299,6 +299,9 @@ class LimitService : Service() {
         day.refresh(usm, now, all)
         val raw = Usage.scan(usm, day.scanFrom(now), now, all)
         var fg = raw.foreground
+        // Shorts is a pseudo-app inside YouTube or the browser: while its player is on screen, it is the foreground app.
+        Shorts.tick(this, now)
+        if (Shorts.PKG in all && Shorts.active(now)) fg = Shorts.PKG
         // Under the picker the app is paused and missing from events: treat the user as still in it.
         val fgReal = fg != null
         if (fg == null && overlayKind == "picker" && pickerPkg != null) fg = pickerPkg
@@ -473,6 +476,8 @@ class LimitService : Service() {
     private fun sendHomeOnce(pkg: String) {
         if (pkg == sentHomeFor) return
         sentHomeFor = pkg
+        // Shorts: leave only the Shorts player, the app stays open.
+        if (pkg == Shorts.PKG && Shorts.close()) return
         goHome()
     }
 
@@ -623,7 +628,15 @@ class LimitService : Service() {
             all.append(main)
             for (g in groups) if (g.id != head.id) all.append('\n').append(groupLine(g, results.getValue(g.id)))
         }
-        statusMain = main
+        // Shorts is in a group but its service is off: the limit silently doesn't work, so say it.
+        var head = main
+        if (groups.any { Shorts.PKG in it.packages } && !Shorts.isEnabled(this)) {
+            val until = Shorts.pauseUntil(this)
+            val note = if (until > 0) getString(R.string.shorts_status_paused, Fmt.time(until)) else getString(R.string.shorts_status_off)
+            head = "$note · $main"
+            all.insert(0, note + "\n")
+        }
+        statusMain = head
         statusAll = all.toString()
         postStatus()
     }
@@ -685,7 +698,7 @@ class LimitService : Service() {
 
     // ---------- utilities ----------
 
-    private fun label(pkg: String): String = try {
+    private fun label(pkg: String): String = if (pkg == Shorts.PKG) Shorts.LABEL else try {
         packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
     } catch (_: Throwable) {
         pkg

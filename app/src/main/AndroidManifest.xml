@@ -84,13 +84,5 @@
                 android:name="android.accessibilityservice"
                 android:resource="@xml/shorts_service" />
         </service>
-
-        <receiver
-            android:name=".ShortsProbeReceiver"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="am.hourlimit.SHORTS_PROBE_APP" />
-            </intent-filter>
-        </receiver>
     </application>
 </manifest>

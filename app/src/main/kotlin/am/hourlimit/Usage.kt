@@ -119,6 +119,7 @@ object Usage {
         }
         if (fg != null) close(raw, pkgs, fg, fgStart, to)
         raw.foreground = fg
+        App.ctx?.let { Shorts.addTo(it, raw, from, to, pkgs) }
         return raw
     }
 

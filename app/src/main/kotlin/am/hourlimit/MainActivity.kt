@@ -107,6 +107,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        FileLog.init(this)
         if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
         }
@@ -132,7 +133,8 @@ private fun loadLabels(c: Context): Map<String, String> {
     val main = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
     return pm.queryIntentActivities(main, 0)
         .filter { it.activityInfo.packageName != c.packageName }
-        .associate { it.activityInfo.packageName to it.loadLabel(pm).toString() }
+        .associate { it.activityInfo.packageName to it.loadLabel(pm).toString() } +
+        (Shorts.PKG to Shorts.LABEL)   // pseudo-app: can be added to a group like any other
 }
 
 @Composable
@@ -674,6 +676,49 @@ private fun SettingsPage(resumes: Int) {
                         RadioButton(selected = cur == i, onClick = null, modifier = Modifier.padding(8.dp))
                         Text(name, style = MaterialTheme.typography.bodyLarge)
                     }
+                }
+            }
+        }
+        item {
+            Section(stringResource(R.string.shorts))
+            // Refresh once a second: the pause button shows a countdown and the service state can change outside the app.
+            var now by remember { mutableStateOf(System.currentTimeMillis()) }
+            LaunchedEffect(Unit) { while (true) { delay(1000); now = System.currentTimeMillis() } }
+            val can = remember(resumes) { Shorts.canToggle(ctx) }
+            val enabled = remember(now, resumes) { Shorts.isEnabled(ctx) }
+            val until = remember(now, resumes) { Shorts.pauseUntil(ctx) }
+            val paused = until > now
+            val inGroup = remember(now, resumes) { Groups.load(ctx).any { Shorts.PKG in it.packages } }
+            TempusCard {
+                Text(stringResource(when {
+                    paused -> R.string.shorts_state_paused
+                    enabled -> R.string.shorts_state_on
+                    else -> R.string.shorts_state_off
+                }), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (!inGroup) Text(stringResource(R.string.shorts_no_group), style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
+                if (can) {
+                    Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(stringResource(R.string.shorts_switch), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                        Spacer(Modifier.width(8.dp))
+                        Switch(checked = enabled || paused, onCheckedChange = { Shorts.setWanted(ctx, it); now = System.currentTimeMillis() })
+                    }
+                    FilledTonalButton(
+                        onClick = { if (paused) Shorts.resume(ctx) else Shorts.pause(ctx); now = System.currentTimeMillis() },
+                        enabled = enabled || paused,
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                    ) {
+                        Text(if (paused) stringResource(R.string.shorts_pause_left, Fmt.clock(until - now))
+                        else stringResource(R.string.shorts_pause, (Shorts.PAUSE_MS / Usage.MIN).toInt()))
+                    }
+                    Text(stringResource(R.string.shorts_hint), style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
+                } else {
+                    Text(stringResource(R.string.shorts_no_permission), style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
+                    TextButton(onClick = {
+                        ctx.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    }) { Text(stringResource(R.string.shorts_open_settings)) }
                 }
             }
         }

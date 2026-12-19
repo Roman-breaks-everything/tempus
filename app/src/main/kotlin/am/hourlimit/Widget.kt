@@ -24,6 +24,7 @@ object Widget {
 
     fun updateAsync(c: Context) {
         val app = c.applicationContext
+        App.ctx = app
         worker.execute {
             try {
                 update(app)
@@ -111,7 +112,7 @@ object Widget {
         return v
     }
 
-    private fun label(c: Context, pkg: String): String = try {
+    private fun label(c: Context, pkg: String): String = if (pkg == Shorts.PKG) Shorts.LABEL else try {
         c.packageManager.getApplicationLabel(c.packageManager.getApplicationInfo(pkg, 0)).toString()
     } catch (_: Throwable) {
         pkg
