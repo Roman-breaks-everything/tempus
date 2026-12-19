@@ -28,11 +28,11 @@ android {
     }
 
     buildTypes {
-        // Minified build, but debuggable: run-as is needed to read files/log.txt.
+        // Minified build. Pass -Pdebuggable to make it debuggable: run-as is needed to read files/log.txt.
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            isDebuggable = true
+            isDebuggable = providers.gradleProperty("debuggable").isPresent
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
             signingConfig = signingConfigs.getByName("tempus")
         }
