@@ -456,7 +456,8 @@ private fun AppsDialog(g: Group, groups: List<Group>, labels: Map<String, String
     val owner = remember(groups) { groups.filter { it.id != g.id }.flatMap { o -> o.packages.map { it to o.name } }.toMap() }
     var selected by remember { mutableStateOf(g.packages) }
     val pkgs = remember(labels) {
-        labels.keys.sortedWith(compareBy<String>({ it !in g.packages }, { labels[it]?.lowercase() }))
+        // Selected first, then the Shorts pseudo-app (otherwise it hides far down under "Y"), then by name.
+        labels.keys.sortedWith(compareBy<String>({ it !in g.packages }, { it != Shorts.PKG }, { labels[it]?.lowercase() }))
     }
     AlertDialog(
         onDismissRequest = onDone,
