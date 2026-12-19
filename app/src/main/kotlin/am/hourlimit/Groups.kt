@@ -16,7 +16,8 @@ data class Group(
     val weekendDays: Set<Int> = emptySet(),
 ) {
     val limitMs get() = minutes * Usage.MIN
-    val dailyLimitMs get() = dailyMinutes * Usage.MIN
+    /** Never below the hourly limit, whatever is stored. */
+    val dailyLimitMs get() = if (dailyMinutes > 0) maxOf(dailyMinutes, minutes) * Usage.MIN else 0L
 
     fun weekendOn(t: Long): Boolean {
         if (weekendDays.isEmpty()) return false

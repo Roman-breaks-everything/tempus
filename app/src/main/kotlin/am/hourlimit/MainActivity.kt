@@ -326,17 +326,22 @@ private fun GroupCard(
                 var minutes by remember(g.minutes) { mutableFloatStateOf(g.minutes.toFloat()) }
                 LabelValue(stringResource(R.string.hour_limit_label), Fmt.dur(ctx, minutes.toLong() * Usage.MIN))
                 RoundSlider(value = minutes, onValueChange = { minutes = Math.round(it).toFloat() }, valueRange = 1f..60f,
-                    onValueChangeFinished = { val m = minutes.toInt(); onChange { it.copy(minutes = m) } })
-                // Daily limit: a switch and a slider in 15-minute steps, up to 8 hours.
-                var daily by remember(g.dailyMinutes) { mutableFloatStateOf(maxOf(15, g.dailyMinutes).toFloat()) }
+                    // The daily limit can't be below the hourly one: raise it together with the hourly limit.
+                    onValueChangeFinished = {
+                        val m = minutes.toInt()
+                        onChange { it.copy(minutes = m, dailyMinutes = if (it.dailyMinutes > 0) maxOf(it.dailyMinutes, m) else 0) }
+                    })
+                // Daily limit: a switch and a slider from the hourly limit up to 8 hours, in 5-minute steps.
+                var daily by remember(g.dailyMinutes, g.minutes) { mutableFloatStateOf(maxOf(g.minutes, g.dailyMinutes).toFloat()) }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(R.string.daily_switch), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
                     if (g.dailyMinutes > 0) Text(Fmt.dur(ctx, daily.toLong() * Usage.MIN), style = MaterialTheme.typography.bodyLarge,
                         color = cs.onSurfaceVariant, modifier = Modifier.padding(end = 12.dp))
-                    Switch(checked = g.dailyMinutes > 0, onCheckedChange = { c -> onChange { it.copy(dailyMinutes = if (c) 60 else 0) } })
+                    Switch(checked = g.dailyMinutes > 0, onCheckedChange = { c -> onChange { it.copy(dailyMinutes = if (c) maxOf(60, it.minutes) else 0) } })
                 }
                 if (g.dailyMinutes > 0) {
-                    RoundSlider(value = daily, onValueChange = { daily = (Math.round(it / 15f) * 15).toFloat() }, valueRange = 15f..480f,
+                    RoundSlider(value = daily, onValueChange = { daily = maxOf(g.minutes, Math.round(it / 5f) * 5).toFloat() },
+                        valueRange = g.minutes.toFloat()..480f,
                         onValueChangeFinished = { val m = daily.toInt(); onChange { it.copy(dailyMinutes = m) } })
                 }
                 // Weekend mode days.
