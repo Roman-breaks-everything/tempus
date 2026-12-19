@@ -560,6 +560,7 @@ class LimitService : Service() {
     }
 
     fun gateVisible(a: GateActivity, shown: Boolean) {
+        Shorts.covered = shown
         if (a.isFinishing) return
         if (gate === a || gate == null) {
             gate = a
@@ -572,6 +573,7 @@ class LimitService : Service() {
             gate = null
             gateShown = false
         }
+        Shorts.covered = false
     }
 
     private fun hideOverlay() {

@@ -26,6 +26,8 @@ object Shorts {
     private var lastSeen = 0L
     private var lastHeal = 0L
     @Volatile var service: ShortsService? = null
+    /** Our own picker/block screen is on top: the Shorts player underneath is not being watched. */
+    @Volatile var covered = false
 
     private fun file(c: Context) = File(c.filesDir, FILE)
 
