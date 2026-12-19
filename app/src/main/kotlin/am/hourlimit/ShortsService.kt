@@ -90,7 +90,7 @@ class ShortsService : AccessibilityService() {
         }
     }
 
-    /** Back in the YouTube app; in the browser Back can return to the same Short, so replace the page. */
+    /** Back in the YouTube app; in the browser Back can return to the same Short, so open the YouTube home page instead. */
     fun closeShorts(): Boolean = try {
         val ok = if (where == VIVALDI) replaceUrl() || performGlobalAction(GLOBAL_ACTION_BACK)
         else performGlobalAction(GLOBAL_ACTION_BACK)
@@ -104,7 +104,7 @@ class ShortsService : AccessibilityService() {
     private fun replaceUrl(): Boolean {
         val root = rootInActiveWindow ?: return false
         val bar = root.findAccessibilityNodeInfosByViewId("$VIVALDI:id/url_bar").firstOrNull() ?: return false
-        val args = Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, "about:blank") }
+        val args = Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, BROWSER_EXIT) }
         bar.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
         if (!bar.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)) return false
         return bar.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id)
@@ -115,6 +115,8 @@ class ShortsService : AccessibilityService() {
         const val VIVALDI = "com.vivaldi.browser"
         // Present only in the Shorts player (checked on YouTube 21.50); reel_time_bar is on every screen.
         val YT_IDS = listOf("reel_recycler", "reel_player_page_container")
+        // Where the browser tab goes when Shorts is closed: the YouTube home page, not a blank one.
+        const val BROWSER_EXIT = "https://m.youtube.com/"
         const val DEBOUNCE_MS = 500L
         const val TICK_MS = 1000L
     }
