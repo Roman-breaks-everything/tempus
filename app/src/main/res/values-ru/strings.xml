@@ -135,4 +135,6 @@
     <string name="theme_system">Системное</string>
     <string name="theme_light">Светлое</string>
     <string name="theme_dark">Тёмное</string>
+    <string name="shorts_service_label">Tempus: лимит Shorts</string>
+    <string name="shorts_service_desc">Определяет, когда на экране плеер YouTube Shorts (в приложении YouTube и в браузере), чтобы считать время и применять лимит. Другие приложения не читает.</string>
 </resources>
