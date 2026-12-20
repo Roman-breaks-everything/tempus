@@ -103,6 +103,13 @@ import java.util.Date
 class MainActivity : ComponentActivity() {
     /** Grows on every return to the screen; used to re-read permissions and data. */
     private val resumes = mutableIntStateOf(0)
+    /** Page asked for by the launching intent (the widget opens Stats); -1 = none. */
+    private val wantedTab = mutableIntStateOf(-1)
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        wantedTab.intValue = intent.getIntExtra(EXTRA_TAB, -1)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -111,7 +118,13 @@ class MainActivity : ComponentActivity() {
         if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
         }
-        setContent { TempusTheme { MainScreen(resumes.intValue) } }
+        if (savedInstanceState == null) wantedTab.intValue = intent.getIntExtra(EXTRA_TAB, -1)
+        setContent { TempusTheme { MainScreen(resumes.intValue, wantedTab.intValue) { wantedTab.intValue = -1 } } }
+    }
+
+    companion object {
+        const val EXTRA_TAB = "tab"
+        const val TAB_STATS = 1
     }
 
     override fun onResume() {
@@ -138,10 +151,13 @@ private fun loadLabels(c: Context): Map<String, String> {
 }
 
 @Composable
-private fun MainScreen(resumes: Int) {
+private fun MainScreen(resumes: Int, wantedTab: Int, onTabShown: () -> Unit) {
     val ctx = LocalContext.current
-    val pager = rememberPagerState(pageCount = { 3 })
+    val pager = rememberPagerState(initialPage = wantedTab.coerceIn(0, 2), pageCount = { 3 })
     val scope = rememberCoroutineScope()
+    LaunchedEffect(wantedTab) {
+        if (wantedTab in 0..2) { pager.scrollToPage(wantedTab); onTabShown() }
+    }
     var labels by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     LaunchedEffect(Unit) { labels = withContext(Dispatchers.IO) { loadLabels(ctx) } }
     val tabs = listOf(
@@ -220,7 +236,8 @@ private fun GroupsPage(resumes: Int, labels: Map<String, String>) {
     var deleting by remember { mutableStateOf<Group?>(null) }
     var picking by remember { mutableStateOf<Group?>(null) }
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {
+    Column(Modifier.fillMaxSize()) {
+    LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {
         item {
             PageTitle("Tempus")
             Text(stringResource(if (usageOk && overlayOk) R.string.main_running else R.string.main_no_perms),
@@ -245,6 +262,8 @@ private fun GroupsPage(resumes: Int, labels: Map<String, String>) {
             }, modifier = Modifier.padding(top = 12.dp, bottom = 24.dp)) { Text(stringResource(R.string.group_add)) }
         }
     }
+    ShortsPauseButton(resumes)
+    }
 
     renaming?.let { g -> RenameDialog(g, onDone = { n -> if (n.isNotBlank()) Groups.update(ctx, g.id) { it.copy(name = n.trim()) }; reload(); renaming = null }) }
     deleting?.let { g ->
@@ -261,6 +280,26 @@ private fun GroupsPage(resumes: Int, labels: Map<String, String>) {
         )
     }
     picking?.let { g -> AppsDialog(g, groups, labels, onDone = { reload(); picking = null }) }
+}
+
+/** Pinned under the group list: turns the Shorts service off for 10 minutes, with a countdown while paused. */
+@Composable
+private fun ShortsPauseButton(resumes: Int) {
+    val ctx = LocalContext.current
+    var now by remember { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) { while (true) { delay(1000); now = System.currentTimeMillis() } }
+    val can = remember(resumes) { Shorts.canToggle(ctx) }
+    val enabled = remember(now, resumes) { Shorts.isEnabled(ctx) }
+    val until = remember(now, resumes) { Shorts.pauseUntil(ctx) }
+    val paused = until > now
+    if (!can || !(enabled || paused)) return
+    FilledTonalButton(
+        onClick = { if (paused) Shorts.resume(ctx) else Shorts.pause(ctx); now = System.currentTimeMillis() },
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+    ) {
+        Text(if (paused) stringResource(R.string.shorts_pause_left, Fmt.clock(until - now))
+        else stringResource(R.string.shorts_pause, (Shorts.PAUSE_MS / Usage.MIN).toInt()))
+    }
 }
 
 private fun groupUsage(ctx: Context, groups: List<Group>): Pair<Map<String, Usage.Result>, Map<String, Weekend.State>> {
@@ -361,7 +400,7 @@ private fun GroupCard(
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     TextButton(onClick = onApps) { Text(stringResource(R.string.group_apps)) }
-                    TextButton(onClick = onRename) { Text(stringResource(R.string.group_rename)) }
+                    if (!g.shortsOnly) TextButton(onClick = onRename) { Text(stringResource(R.string.group_rename)) }
                     TextButton(onClick = onDelete) { Text(stringResource(R.string.group_delete), color = cs.error) }
                 }
             }
@@ -708,14 +747,6 @@ private fun SettingsPage(resumes: Int) {
                         Text(stringResource(R.string.shorts_switch), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
                         Spacer(Modifier.width(8.dp))
                         Switch(checked = enabled || paused, onCheckedChange = { Shorts.setWanted(ctx, it); now = System.currentTimeMillis() })
-                    }
-                    FilledTonalButton(
-                        onClick = { if (paused) Shorts.resume(ctx) else Shorts.pause(ctx); now = System.currentTimeMillis() },
-                        enabled = enabled || paused,
-                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                    ) {
-                        Text(if (paused) stringResource(R.string.shorts_pause_left, Fmt.clock(until - now))
-                        else stringResource(R.string.shorts_pause, (Shorts.PAUSE_MS / Usage.MIN).toInt()))
                     }
                     Text(stringResource(R.string.shorts_hint), style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))

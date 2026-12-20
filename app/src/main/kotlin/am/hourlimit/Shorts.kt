@@ -14,6 +14,8 @@ object Shorts {
     /** Pseudo package name; cannot clash with a real package. */
     const val PKG = "@shorts"
     const val LABEL = "YouTube Shorts"
+    /** Fixed name of a group that holds only Shorts. */
+    const val GROUP = "YT Shorts"
     const val PAUSE_MS = 10 * Usage.MIN
     private const val KEEP = 8 * Usage.DAY
     private const val STALE = 3_000L

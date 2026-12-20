@@ -16,6 +16,8 @@ data class Group(
     val weekendDays: Set<Int> = emptySet(),
 ) {
     val limitMs get() = minutes * Usage.MIN
+    /** A group made only for Shorts: its name is fixed and can't be changed. */
+    val shortsOnly get() = packages.size == 1 && Shorts.PKG in packages
     /** Never below the hourly limit, whatever is stored. */
     val dailyLimitMs get() = if (dailyMinutes > 0) maxOf(dailyMinutes, minutes) * Usage.MIN else 0L
 
@@ -57,7 +59,7 @@ object Groups {
                 if (w != null) for (j in 0 until w.length()) wd.add(w.getInt(j))
                 out.add(Group(
                     id = o.getString("id"),
-                    name = o.optString("name", "Group"),
+                    name = if (pk.size == 1 && Shorts.PKG in pk) Shorts.GROUP else o.optString("name", "Group"),
                     minutes = o.optInt("minutes", 5),
                     dailyMinutes = o.optInt("daily", 0),
                     enabled = o.optBoolean("enabled", true),

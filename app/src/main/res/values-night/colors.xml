@@ -1,10 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Widget, dark theme: almost opaque dark glass, like HyperOS folders (on gray 128 a folder gives 60). -->
-    <color name="widget_glass_top">#ED373737</color>
-    <color name="widget_glass_bottom">#ED373737</color>
+    <color name="widget_glass_top">#FF000000</color>
+    <color name="widget_glass_bottom">#FF000000</color>
     <color name="widget_text">#F5F6F8</color>
     <color name="widget_sub">#B3F5F6F8</color>
     <color name="widget_line">#26FFFFFF</color>
     <color name="widget_accent">#88C0D0</color>
+    <color name="widget_track">#1F2126</color>
+    <color name="widget_ok">#88C0D0</color>
+    <color name="widget_warn">#EBCB8B</color>
+    <color name="widget_bad">#E06C75</color>
 </resources>

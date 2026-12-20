@@ -11,16 +11,17 @@ import android.view.View
 import android.widget.RemoteViews
 import java.util.concurrent.Executors
 
-/** Widget: screen time today and time per group. The service updates it once a minute while the screen is on. */
+/**
+ * Widget: screen time today and, per group, the time left with a bar.
+ * The service updates it once a minute while the screen is on, so times are shown in whole minutes.
+ */
 object Widget {
     private val worker = Executors.newSingleThreadExecutor()
-    private val ROWS = intArrayOf(R.id.row0, R.id.row1, R.id.row2, R.id.row3, R.id.row4, R.id.row5, R.id.row6, R.id.row7)
-    private val DOTS = intArrayOf(R.id.dot0, R.id.dot1, R.id.dot2, R.id.dot3, R.id.dot4, R.id.dot5, R.id.dot6, R.id.dot7)
-    private val NAMES = intArrayOf(R.id.name0, R.id.name1, R.id.name2, R.id.name3, R.id.name4, R.id.name5, R.id.name6, R.id.name7)
-    private val TIMES = intArrayOf(R.id.time0, R.id.time1, R.id.time2, R.id.time3, R.id.time4, R.id.time5, R.id.time6, R.id.time7)
+    private val BARS = intArrayOf(R.id.bar_ok, R.id.bar_warn, R.id.bar_bad)
+    private val BAR_COLORS = intArrayOf(R.color.widget_ok, R.color.widget_warn, R.color.widget_bad)
 
-    /** Widget line: a group (with a dot) or an app of the group (indented). */
-    private class Line(val name: String, val time: Long, val group: Boolean)
+    /** One group row. level: 0 = time left, 1 = under a quarter left, 2 = closed. */
+    private class Line(val name: String, val value: String, val of: String, val cap: String, val pct: Int, val level: Int)
 
     fun updateAsync(c: Context) {
         val app = c.applicationContext
@@ -34,6 +35,24 @@ object Widget {
         }
     }
 
+    private fun line(c: Context, g: Group, raw: Usage.Raw, ex: List<LongArray>, now: Long): Line {
+        if (g.weekendOn(now)) {
+            val ws = Weekend.state(c, g, raw, ex, now, null)
+            val cap = c.getString(R.string.weekend_today)
+            return if (ws.onBreak) Line(g.name, c.getString(R.string.widget_at, Fmt.time(ws.breakEnd)), "", cap, 100, 2)
+            else Line(g.name, Fmt.dur(c, ws.left), c.getString(R.string.widget_of, Fmt.dur(c, Weekend.PLAY)), cap,
+                (ws.left * 100 / Weekend.PLAY).toInt(), 0)
+        }
+        val r = Usage.forGroup(raw, g.packages, g.limitMs, g.dailyLimitMs, ex, now, null)
+        val daily = g.dailyLimitMs > 0
+        if (r.dayExhausted) return Line(g.name, c.getString(R.string.widget_tomorrow), "", c.getString(R.string.widget_day_done), 100, 2)
+        val cap = if (daily) c.getString(R.string.widget_day_left, Fmt.dur(c, r.dayRemaining)) else ""
+        if (r.availableAt > 0) return Line(g.name, c.getString(R.string.widget_at, Fmt.time(r.availableAt)), "", cap, 100, 2)
+        val pct = (r.hourRemaining * 100 / maxOf(1L, g.limitMs)).toInt().coerceIn(0, 100)
+        return Line(g.name, Fmt.dur(c, r.hourRemaining), c.getString(R.string.widget_of, Fmt.dur(c, g.limitMs)), cap, pct,
+            if (pct < 25) 1 else 0)
+    }
+
     private fun update(c: Context) {
         val awm = AppWidgetManager.getInstance(c)
         val ids = awm.getAppWidgetIds(ComponentName(c, WidgetProvider::class.java))
@@ -44,15 +63,11 @@ object Widget {
         val lines = ArrayList<Line>()
         if (hasUsageAccess(c)) {
             val usm = c.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
-            val raw = Usage.scan(usm, dayStart, now, null)
+            val raw = Usage.scan(usm, minOf(dayStart, now - 2 * Usage.HOUR), now, null)
             val skip = setOf(c.packageName, "com.android.systemui", homePackage(c))
-            total = raw.byPkg.filterKeys { it !in skip }.values.sumOf { list -> list.sumOf { it[1] - maxOf(it[0], dayStart) } }
-            // A group followed by its apps, most used first, skipping zero.
-            for (g in Groups.load(c).filter { it.enabled && it.packages.isNotEmpty() }) {
-                val all = g.packages.map { p -> p to (raw.byPkg[p]?.sumOf { it[1] - maxOf(it[0], dayStart) } ?: 0L) }
-                lines.add(Line(g.name, all.sumOf { it.second }, true))
-                for ((p, t) in all.filter { it.second >= Usage.MIN }.sortedByDescending { it.second }) lines.add(Line(label(c, p), t, false))
-            }
+            total = raw.byPkg.filterKeys { it !in skip }.values.sumOf { list -> list.sumOf { maxOf(0L, it[1] - maxOf(it[0], dayStart)) } }
+            val ex = LimitService.readExcluded(c)
+            for (g in Groups.load(c).filter { it.enabled && it.packages.isNotEmpty() }) lines.add(line(c, g, raw, ex, now))
         }
         // The look depends on size. The background matches HyperOS folders: the launcher cell is taller than wide,
         // so transparent margins are left at top and bottom to keep 2x2 square, like a folder.
@@ -71,51 +86,64 @@ object Widget {
                 heightDp = target * dpr / density
             }
             val small = heightDp in 1f..99f
-            // Header ~84dp, row ~20dp.
-            val rows = if (heightDp <= 0f) 3 else ((heightDp - 84) / 20).toInt().coerceIn(1, ROWS.size)
-            val v = views(c, small, total, lines.take(rows))
+            // Two columns wide: no captions, only name, time left and bar.
+            val narrow = w in 1f..199f
+            // Padding 22dp, header ~32dp (~42 when narrow: the caption goes above). A full row needs ~48dp, a compact one ~28dp.
+            val avail = heightDp - 22 - (if (narrow) 42 else 32)
+            val full = !narrow && (heightDp <= 0f || lines.size * 48 <= avail)
+            val rows = when {
+                heightDp <= 0f -> 3
+                full -> lines.size
+                else -> (avail / 28).toInt().coerceAtLeast(1)
+            }
+            val v = views(c, small, narrow, full, total, lines.take(rows))
             v.setViewPadding(R.id.widget_root, 0, pad, 0, pad)
-            // If the HyperOS launcher draws folder-style glass itself, our own background is not needed.
-            val launcherBlur = o.getBoolean("background_blur_enable", false)
-            if (launcherBlur) v.setInt(R.id.widget_bg, "setBackgroundResource", 0)
-            FileLog.w("widget $id: ${w.toInt()}x${h.toInt()} launcher blur=$launcherBlur")
+            FileLog.w("widget $id: ${w.toInt()}x${h.toInt()} rows=${minOf(rows, lines.size)}/${lines.size} full=$full")
             awm.updateAppWidget(id, v)
         }
     }
 
-    private fun views(c: Context, small: Boolean, total: Long, lines: List<Line>): RemoteViews {
+    private fun views(c: Context, small: Boolean, narrow: Boolean, full: Boolean, total: Long, lines: List<Line>): RemoteViews {
         val v = RemoteViews(c.packageName, if (small) R.layout.widget_small else R.layout.widget)
         v.setOnClickPendingIntent(R.id.widget_root,
-            PendingIntent.getActivity(c, 0, Intent(c, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE))
+            // A tap opens the Stats page, also when the app is already open on another page.
+            PendingIntent.getActivity(c, 1, Intent(c, MainActivity::class.java)
+                .putExtra(MainActivity.EXTRA_TAB, MainActivity.TAB_STATS)
+                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
 
         v.setTextViewText(R.id.total, if (total < 0) "—" else Fmt.dur(c, total))
         if (small) return v
-        for (i in ROWS.indices) {
-            val l = lines.getOrNull(i)
-            if (l == null) {
-                v.setViewVisibility(ROWS[i], View.GONE)
-                continue
+        val sp = android.util.TypedValue.COMPLEX_UNIT_SP
+        v.setViewVisibility(R.id.title, if (narrow) View.GONE else View.VISIBLE)
+        v.setViewVisibility(R.id.title_top, if (narrow) View.VISIBLE else View.GONE)
+        v.setTextViewTextSize(R.id.total, sp, if (narrow) 19f else 24f)
+        v.removeAllViews(R.id.rows)
+        for (l in lines) {
+            val r = RemoteViews(c.packageName, R.layout.widget_row)
+            r.setTextViewText(R.id.row_name, l.name)
+            r.setTextViewText(R.id.row_value, l.value)
+            r.setTextViewText(R.id.row_of, l.of)
+            r.setViewVisibility(R.id.row_of, if (narrow || l.of.isEmpty()) View.GONE else View.VISIBLE)
+            r.setTextViewText(R.id.row_cap, l.cap)
+            // Keep the caption's space when empty so that all rows look the same.
+            r.setViewVisibility(R.id.row_cap, if (!full) View.GONE else if (l.cap.isEmpty()) View.INVISIBLE else View.VISIBLE)
+            if (narrow) {
+                r.setTextViewTextSize(R.id.row_name, sp, 13f)
+                r.setTextViewTextSize(R.id.row_value, sp, 13f)
             }
-            v.setViewVisibility(ROWS[i], View.VISIBLE)
-            // Apps have the dot hidden but its space kept, which indents them under the group name.
-            v.setViewVisibility(DOTS[i], if (l.group) View.VISIBLE else View.INVISIBLE)
-            v.setTextViewText(NAMES[i], l.name)
-            v.setTextViewText(TIMES[i], Fmt.dur(c, l.time))
-            val size = if (l.group) 13f else 12f
-            v.setTextViewTextSize(NAMES[i], android.util.TypedValue.COMPLEX_UNIT_SP, size)
-            v.setTextViewTextSize(TIMES[i], android.util.TypedValue.COMPLEX_UNIT_SP, size)
-            val color = if (l.group) R.color.widget_text else R.color.widget_sub
+            for (i in BARS.indices) {
+                r.setViewVisibility(BARS[i], if (i == l.level) View.VISIBLE else View.GONE)
+                r.setProgressBar(BARS[i], 100, l.pct, false)
+            }
+            // A closed group shows its time in the bar color.
+            val color = if (l.level == 2) BAR_COLORS[2] else R.color.widget_text
             // From Android 12 the launcher resolves the color for the theme; on older versions, the theme at update time.
-            if (android.os.Build.VERSION.SDK_INT >= 31) v.setColorStateList(NAMES[i], "setTextColor", color)
-            else v.setTextColor(NAMES[i], c.getColor(color))
+            if (android.os.Build.VERSION.SDK_INT >= 31) r.setColorStateList(R.id.row_value, "setTextColor", color)
+            else r.setTextColor(R.id.row_value, c.getColor(color))
+            v.addView(R.id.rows, r)
         }
         return v
-    }
-
-    private fun label(c: Context, pkg: String): String = if (pkg == Shorts.PKG) Shorts.LABEL else try {
-        c.packageManager.getApplicationLabel(c.packageManager.getApplicationInfo(pkg, 0)).toString()
-    } catch (_: Throwable) {
-        pkg
     }
 
     private fun homePackage(c: Context): String {

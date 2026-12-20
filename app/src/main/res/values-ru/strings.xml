@@ -143,11 +143,17 @@
     <string name="shorts_state_paused">Служба Shorts на паузе и включится сама.</string>
     <string name="shorts_no_group">«YouTube Shorts» пока нет ни в одной группе: выберите его в списке приложений группы.</string>
     <string name="shorts_switch">Служба Shorts</string>
-    <string name="shorts_pause">Выключить на %1$d минут</string>
+    <string name="shorts_pause">Выключить службу Shorts на %1$d минут</string>
     <string name="shorts_pause_left">Включится через %1$s · нажмите, чтобы включить сейчас</string>
     <string name="shorts_hint">Некоторые банковские приложения не открываются, пока включена любая служба спецвозможностей. Выключайте службу перед входом в них.</string>
     <string name="shorts_no_permission">Tempus не может сам переключать свою службу. Выдайте разрешение один раз с компьютера: adb shell pm grant am.hourlimit android.permission.WRITE_SECURE_SETTINGS. Или переключайте «Tempus: лимит Shorts» в настройках спецвозможностей.</string>
     <string name="shorts_open_settings">Открыть настройки спецвозможностей</string>
     <string name="shorts_status_off">Служба Shorts выключена</string>
     <string name="shorts_status_paused">Служба Shorts на паузе до %1$s</string>
+    <string name="widget_today">экран сегодня</string>
+    <string name="widget_of">из %1$s</string>
+    <string name="widget_at">в %1$s</string>
+    <string name="widget_tomorrow">завтра</string>
+    <string name="widget_day_left">за день осталось %1$s</string>
+    <string name="widget_day_done">Дневной лимит исчерпан</string>
 </resources>

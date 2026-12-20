@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Translucent background with a soft gradient: imitates frosted glass. -->
+<!-- Solid background: white in the light theme, black in the dark one. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item>
         <shape android:shape="rectangle">

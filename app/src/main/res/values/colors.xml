@@ -2,11 +2,15 @@
 <resources>
     <color name="ic_launcher_bg">#161412</color>
     <!-- Widget, light theme: dense light glass and dark text, readable on any wallpaper (HyperOS wallpapers don't report their colors). -->
-    <color name="widget_glass_top">#B3F5F5F7</color>
-    <color name="widget_glass_bottom">#B3F5F5F7</color>
+    <color name="widget_glass_top">#FFFFFFFF</color>
+    <color name="widget_glass_bottom">#FFFFFFFF</color>
     <color name="widget_glass_edge">#00000000</color>
     <color name="widget_text">#1C1D20</color>
     <color name="widget_sub">#CC1C1D20</color>
     <color name="widget_line">#261C1D20</color>
     <color name="widget_accent">#4A6A94</color>
+    <color name="widget_track">#ECEEF1</color>
+    <color name="widget_ok">#3F6FB5</color>
+    <color name="widget_warn">#D98A00</color>
+    <color name="widget_bad">#D1453B</color>
 </resources>
