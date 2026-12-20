@@ -41,6 +41,7 @@ class LimitService : Service() {
         const val TAG = "HourLimit"
         private const val CH_STATUS = "status"
         private const val CH_WARN = "warn"
+        private const val CH_LOCK = "lock"
         private const val NOTIF_STATUS = 1
         private const val NOTIF_WARN = 2
         private const val NOTIF_GUARD = 3
@@ -181,6 +182,14 @@ class LimitService : Service() {
     private fun createChannels() {
         nm.createNotificationChannel(NotificationChannel(CH_STATUS, getString(R.string.channel_status), NotificationManager.IMPORTANCE_LOW))
         nm.createNotificationChannel(NotificationChannel(CH_WARN, getString(R.string.channel_warn), NotificationManager.IMPORTANCE_HIGH))
+        // The same status line for the lock screen. Phones often hide quiet notifications there, so this channel
+        // is one step louder, but without sound or vibration.
+        nm.createNotificationChannel(NotificationChannel(CH_LOCK, getString(R.string.channel_lock), NotificationManager.IMPORTANCE_DEFAULT).apply {
+            setSound(null, null)
+            enableVibration(false)
+            setShowBadge(false)
+            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+        })
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -623,16 +632,38 @@ class LimitService : Service() {
         return line
     }
 
+    /** Short form for the one-line list of all groups: "Social 04:12", "Social at 14:32". */
+    private fun shortLine(g: Group, r: Usage.Result): String {
+        val v = weekendStates[g.id]?.let { ws ->
+            if (ws.onBreak) getString(R.string.widget_at, Fmt.time(ws.breakEnd)) else Fmt.clock(ws.left)
+        } ?: when {
+            r.remaining >= EMPTY -> Fmt.clock(r.remaining)
+            r.dayExhausted -> getString(R.string.widget_tomorrow)
+            r.availableAt > 0 -> getString(R.string.widget_at, Fmt.time(r.availableAt))
+            else -> "0:00"
+        }
+        return g.name + " " + v
+    }
+
     private fun updateStatus(groups: List<Group>, results: Map<String, Usage.Result>, fgGroup: Group?) {
         val main: String
         val all = StringBuilder()
+        statusShort = ""
+        statusHead = ""
+        statusBar = -1
         if (groups.isEmpty()) {
             main = getString(R.string.status_none)
             all.append(main)
         } else {
+            statusShort = groups.joinToString(" · ") { shortLine(it, results.getValue(it.id)) }
             // Collapsed notification: the group of the open app (or with an active session), otherwise the first one.
             val head = fgGroup ?: groups.firstOrNull { it.id == sessionGroup } ?: groups[0]
             main = groupLine(head, results.getValue(head.id))
+            // Bar: the share of the head group's hourly limit that is left (weekend mode: time until the break).
+            val hr = results.getValue(head.id)
+            statusHead = shortLine(head, hr)
+            statusBar = weekendStates[head.id]?.let { ws -> if (ws.onBreak) 0 else (ws.left * 100 / Weekend.PLAY).toInt() }
+                ?: if (hr.remaining < EMPTY) 0 else (hr.hourRemaining * 100 / maxOf(1L, head.limitMs)).toInt().coerceIn(0, 100)
             all.append(main)
             for (g in groups) if (g.id != head.id) all.append('\n').append(groupLine(g, results.getValue(g.id)))
         }
@@ -653,6 +684,9 @@ class LimitService : Service() {
     // "Limit reached"...) the same notification moves to the loud channel, pops up and shows the event.
     private var statusMain = ""
     private var statusAll = ""
+    private var statusShort = ""   // all groups in one line
+    private var statusHead = ""    // the head group in short form: the title when a bar is shown
+    private var statusBar = -1     // percent of the head group's limit left; -1 = no bar
     private var eventTitle = ""
     private var eventText = ""
     private var eventUntil = 0L
@@ -661,7 +695,7 @@ class LimitService : Service() {
     private fun postStatus() {
         val now = System.currentTimeMillis()
         val event = now < eventUntil
-        val key = if (event) "E|$eventTitle|$eventText|$statusAll|$eventAlerted" else "S|$statusMain|$statusAll"
+        val key = if (event) "E|$eventTitle|$eventText|$statusAll|$eventAlerted" else "S|$statusMain|$statusAll|${Prefs.lockMode(this)}"
         if (key == lastStatus) return
         lastStatus = key
         val n = if (event) {
@@ -680,16 +714,22 @@ class LimitService : Service() {
         nm.notify(NOTIF_STATUS, n)
     }
 
-    private fun statusNotif(title: String, text: String, big: String): Notification =
-        Notification.Builder(this, CH_STATUS)
+    private fun statusNotif(title: String, text: String, big: String): Notification {
+        // Lock screen output is a setting: off keeps the quiet channel, on moves the status to the lock screen channel.
+        val mode = Prefs.lockMode(this)
+        val b = Notification.Builder(this, if (mode == 0) CH_STATUS else CH_LOCK)
             .setSmallIcon(R.drawable.ic_stat)
             .setContentTitle(title)
-            .setContentText(text)
+            .setContentText(if (mode == 2 && statusShort.isNotEmpty()) statusShort else text)
             .setStyle(Notification.BigTextStyle().bigText(big.ifEmpty { text }))
             .setContentIntent(openApp())
             .setOngoing(true)
             .setOnlyAlertOnce(true)
-            .build()
+        if (mode != 0) b.setVisibility(Notification.VISIBILITY_PUBLIC)
+        // A collapsed notification with a bar shows only its title, so the time goes there.
+        if (mode == 3 && statusBar >= 0) b.setProgress(100, statusBar, false).setContentTitle(statusHead)
+        return b.build()
+    }
 
     /** Event: show it in the shared notification for a minute, with sound and a heads-up banner. */
     private fun warn(title: String, text: String) {

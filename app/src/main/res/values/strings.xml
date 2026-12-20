@@ -154,4 +154,11 @@
     <string name="widget_tomorrow">tomorrow</string>
     <string name="widget_day_left">%1$s left today</string>
     <string name="widget_day_done">Daily limit reached</string>
+    <string name="channel_lock">Time left (lock screen)</string>
+    <string name="lock">Lock screen</string>
+    <string name="lock_off">Don’t show</string>
+    <string name="lock_current">Current group</string>
+    <string name="lock_all">All groups in one line</string>
+    <string name="lock_bar">Current group with a bar</string>
+    <string name="lock_hint">Shows the time left as a notification on the lock screen. If it doesn’t appear, allow lock screen notifications for Tempus in the system settings.</string>
 </resources>

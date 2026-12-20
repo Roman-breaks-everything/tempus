@@ -86,6 +86,10 @@ object Prefs {
     fun theme(c: Context) = sp(c).getInt("theme", 0)
     fun setTheme(c: Context, v: Int) = sp(c).edit().putInt("theme", v).apply()
 
+    /** What the status notification shows on the lock screen: 0 = hidden, 1 = current group, 2 = all groups, 3 = current group with a bar. */
+    fun lockMode(c: Context) = sp(c).getInt("lock_mode", 0)
+    fun setLockMode(c: Context, v: Int) = sp(c).edit().putInt("lock_mode", v).apply()
+
     fun keepAliveWindow(c: Context) = sp(c).getBoolean("keepalive_window", false)
     fun setKeepAliveWindow(c: Context, on: Boolean) = sp(c).edit().putBoolean("keepalive_window", on).apply()
 

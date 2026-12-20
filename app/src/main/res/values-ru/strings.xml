@@ -156,4 +156,11 @@
     <string name="widget_tomorrow">завтра</string>
     <string name="widget_day_left">за день осталось %1$s</string>
     <string name="widget_day_done">Дневной лимит исчерпан</string>
+    <string name="channel_lock">Оставшееся время (экран блокировки)</string>
+    <string name="lock">Экран блокировки</string>
+    <string name="lock_off">Не показывать</string>
+    <string name="lock_current">Текущая группа</string>
+    <string name="lock_all">Все группы одной строкой</string>
+    <string name="lock_bar">Текущая группа с полосой</string>
+    <string name="lock_hint">Показывает оставшееся время уведомлением на экране блокировки. Если его там нет, разрешите Tempus уведомления на экране блокировки в настройках системы.</string>
 </resources>

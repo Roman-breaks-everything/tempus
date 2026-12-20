@@ -725,6 +725,24 @@ private fun SettingsPage(resumes: Int) {
             }
         }
         item {
+            // What the status notification shows on the lock screen. The service picks the change up on its next tick.
+            Section(stringResource(R.string.lock))
+            var cur by remember { mutableIntStateOf(Prefs.lockMode(ctx)) }
+            TempusCard {
+                listOf(R.string.lock_off, R.string.lock_current, R.string.lock_all, R.string.lock_bar).forEachIndexed { i, name ->
+                    Row(Modifier.fillMaxWidth().selectable(selected = cur == i) {
+                        cur = i
+                        Prefs.setLockMode(ctx, i)
+                    }, verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(selected = cur == i, onClick = null, modifier = Modifier.padding(8.dp))
+                        Text(stringResource(name), style = MaterialTheme.typography.bodyLarge)
+                    }
+                }
+                Text(stringResource(R.string.lock_hint), style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
+            }
+        }
+        item {
             Section(stringResource(R.string.shorts))
             // Refresh once a second: the pause button shows a countdown and the service state can change outside the app.
             var now by remember { mutableStateOf(System.currentTimeMillis()) }
