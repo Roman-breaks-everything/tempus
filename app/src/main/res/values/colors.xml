@@ -9,8 +9,9 @@
     <color name="widget_sub">#CC1C1D20</color>
     <color name="widget_line">#261C1D20</color>
     <color name="widget_accent">#4A6A94</color>
+    <!-- Text of a closed group: clearly dimmer than the caption color. -->
+    <color name="widget_off">#9A9EA8</color>
     <color name="widget_track">#ECEEF1</color>
     <color name="widget_ok">#3F6FB5</color>
     <color name="widget_warn">#D98A00</color>
-    <color name="widget_bad">#D1453B</color>
 </resources>

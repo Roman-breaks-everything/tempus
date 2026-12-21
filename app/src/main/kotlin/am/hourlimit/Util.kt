@@ -90,6 +90,11 @@ object Prefs {
     fun lockMode(c: Context) = sp(c).getInt("lock_mode", 0)
     fun setLockMode(c: Context, v: Int) = sp(c).edit().putInt("lock_mode", v).apply()
 
+    /** What one small widget shows: a group id, or "" for the screen time. Each widget keeps its own choice. */
+    fun smallWidget(c: Context, widgetId: Int) = sp(c).getString("small_widget_$widgetId", "") ?: ""
+    fun setSmallWidget(c: Context, widgetId: Int, v: String) = sp(c).edit().putString("small_widget_$widgetId", v).apply()
+    fun clearSmallWidget(c: Context, widgetId: Int) = sp(c).edit().remove("small_widget_$widgetId").apply()
+
     fun keepAliveWindow(c: Context) = sp(c).getBoolean("keepalive_window", false)
     fun setKeepAliveWindow(c: Context, on: Boolean) = sp(c).edit().putBoolean("keepalive_window", on).apply()
 

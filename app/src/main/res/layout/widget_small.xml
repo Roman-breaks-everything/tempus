@@ -37,5 +37,13 @@
             android:layout_marginTop="3dp"
             android:text="—"
             android:textFontWeight="600" />
+        <!-- Shown instead of the screen time when a group is picked for the small widget. -->
+        <LinearLayout
+            android:id="@+id/rows"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:orientation="vertical"
+            android:visibility="gone" />
     </LinearLayout>
 </FrameLayout>

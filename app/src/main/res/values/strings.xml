@@ -161,4 +161,8 @@
     <string name="lock_all">All groups in one line</string>
     <string name="lock_bar">Current group with a bar</string>
     <string name="lock_hint">Shows the time left as a notification on the lock screen. If it doesn’t appear, allow lock screen notifications for Tempus in the system settings.</string>
+    <string name="small_widget">Tempus: one number</string>
+    <string name="small_widget_screen">Screen time today</string>
+    <string name="small_widget_desc">Screen time today or the time left in one group</string>
+    <string name="small_widget_pick">What should this widget show?</string>
 </resources>

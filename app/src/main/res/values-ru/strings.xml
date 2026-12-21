@@ -163,4 +163,8 @@
     <string name="lock_all">Все группы одной строкой</string>
     <string name="lock_bar">Текущая группа с полосой</string>
     <string name="lock_hint">Показывает оставшееся время уведомлением на экране блокировки. Если его там нет, разрешите Tempus уведомления на экране блокировки в настройках системы.</string>
+    <string name="small_widget">Tempus: одно число</string>
+    <string name="small_widget_screen">Экранное время за сегодня</string>
+    <string name="small_widget_desc">Экранное время за сегодня или остаток одной группы</string>
+    <string name="small_widget_pick">Что показывать в этом виджете?</string>
 </resources>

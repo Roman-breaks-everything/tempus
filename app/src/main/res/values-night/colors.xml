@@ -7,8 +7,8 @@
     <color name="widget_sub">#B3F5F6F8</color>
     <color name="widget_line">#26FFFFFF</color>
     <color name="widget_accent">#88C0D0</color>
+    <color name="widget_off">#6F737D</color>
     <color name="widget_track">#1F2126</color>
     <color name="widget_ok">#88C0D0</color>
     <color name="widget_warn">#EBCB8B</color>
-    <color name="widget_bad">#E06C75</color>
 </resources>
