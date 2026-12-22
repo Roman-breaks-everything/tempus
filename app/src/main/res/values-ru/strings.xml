@@ -93,7 +93,7 @@
     <string name="guard_switch">Не давать системе останавливать Tempus</string>
     <string name="guard_hint">Tempus держит на экране невидимое окно размером в 1 пиксель, и система его не останавливает. Пока защита включена, Android показывает уведомление о том, что Tempus работает поверх других приложений.</string>
     <string name="about">О приложении</string>
-    <string name="about_rolling">Лимит действует на любые 60 минут подряд: потраченное время снова становится доступным через час.</string>
+    <string name="about_rolling">Лимит группы только убывает: пока он не потрачен, ничего не возвращается. Когда он кончается, группа закрывается на час с этого момента, потом лимит возвращается целиком.</string>
     <string name="about_icon">Иконка: «Hourglass» (Lorc) и «Death Skull» (sbed), game-icons.net, CC BY 3.0.</string>
     <string name="version">Версия %s</string>
 

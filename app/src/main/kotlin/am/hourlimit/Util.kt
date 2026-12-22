@@ -87,6 +87,18 @@ object Prefs {
     fun setTheme(c: Context, v: Int) = sp(c).edit().putInt("theme", v).apply()
 
     /** What the status notification shows on the lock screen: 0 = hidden, 1 = current group, 2 = all groups, 3 = current group with a bar. */
+    /** A group's session limit state. The lock never ends further than an hour ahead, whatever is stored. */
+    fun bucket(c: Context, groupId: String): Usage.Bucket {
+        val p = sp(c)
+        return Usage.Bucket(
+            minOf(p.getLong("hour_lock_$groupId", 0L), System.currentTimeMillis() + Usage.HOUR),
+            p.getLong("spent_at_$groupId", 0L), p.getLong("spent_$groupId", 0L))
+    }
+    fun setBucket(c: Context, groupId: String, b: Usage.Bucket): Usage.Bucket {
+        sp(c).edit().putLong("hour_lock_$groupId", b.lockUntil).putLong("spent_at_$groupId", b.baseAt)
+            .putLong("spent_$groupId", b.spent).apply()
+        return b
+    }
     fun lockMode(c: Context) = sp(c).getInt("lock_mode", 0)
     fun setLockMode(c: Context, v: Int) = sp(c).edit().putInt("lock_mode", v).apply()
 

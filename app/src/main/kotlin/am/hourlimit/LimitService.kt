@@ -49,6 +49,8 @@ class LimitService : Service() {
         private const val TICK = 1000L
         private const val SESSION_GRACE = 30_000L
         private const val EMPTY = 5_000L
+        /** How often the spent session time is saved, so that it never depends on events older than this. */
+        private const val CHECKPOINT = 30 * 60_000L
         private const val BLOCK_HOLD = 15_000L
         private const val EVENT_SHOW = 60_000L
         /** Session budget for "all remaining": larger than any limit, so the session ends with the limit. */
@@ -323,10 +325,32 @@ class LimitService : Service() {
         val results = LinkedHashMap<String, Usage.Result>()
         weekendStates.clear()
         for (g in groups) {
-            val gr = Usage.forGroup(raw, g.packages, g.limitMs, g.dailyLimitMs, ex, now, day)
+            val weekend = g.weekendOn(now)
+            var b = Prefs.bucket(this, g.id)
+            if (b.baseAt == 0L) b = Prefs.setBucket(this, g.id, Usage.Bucket(0L, now, 0L))
+            // The lock has ended: the whole limit is back, count anew from the end of the lock.
+            else if (b.lockUntil <= now && b.lockUntil > b.baseAt) b = Prefs.setBucket(this, g.id, Usage.Bucket(b.lockUntil, b.lockUntil, 0L))
+            if (b.lockUntil <= now) {
+                // Weekend: limits are off, so that time is not taken from the session limit.
+                if (weekend) {
+                    if (now - b.baseAt > Usage.MIN) b = Prefs.setBucket(this, g.id, Usage.Bucket(b.lockUntil, now, b.spent))
+                } else if (now - b.baseAt > CHECKPOINT) {
+                    // Save what is spent so far. Events are read from the last save, however long ago it was.
+                    val since = Usage.scan(usm, b.baseAt, now, g.packages)
+                    val spent = b.spent + Usage.clipped(since, g.packages, b.baseAt, now, ex).sumOf { it[1] - it[0] }
+                    b = Prefs.setBucket(this, g.id, Usage.Bucket(b.lockUntil, now, spent))
+                }
+            }
+            var gr = Usage.forGroup(raw, g.packages, g.limitMs, g.dailyLimitMs, ex, now, day, b)
+            // The session limit ran out: lock the group for a full hour from this moment.
+            if (!weekend && b.lockUntil <= now && gr.hourRemaining < EMPTY) {
+                b = Prefs.setBucket(this, g.id, Usage.Bucket(now + Usage.HOUR, now, 0L))
+                FileLog.w("hour lock: ${g.id} until ${Fmt.time(b.lockUntil)}")
+                gr = Usage.forGroup(raw, g.packages, g.limitMs, g.dailyLimitMs, ex, now, day, b)
+            }
             results[g.id] = gr
             // Weekend: group limits are off, only breaks.
-            if (g.weekendOn(now)) {
+            if (weekend) {
                 val ws = Weekend.state(this, g, raw, ex, now, day)
                 weekendStates[g.id] = ws
                 exhaustedGroups.remove(g.id)

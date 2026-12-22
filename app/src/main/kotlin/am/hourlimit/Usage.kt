@@ -18,16 +18,22 @@ object Usage {
         val openTimes = HashMap<String, MutableList<Long>>()
     }
 
+    /**
+     * Saved state of a group's session limit: `spent` ms were used up to `baseAt`, later use is read from events.
+     * lockUntil: end of the hour-long lock; 0 = never locked.
+     */
+    class Bucket(val lockUntil: Long, val baseAt: Long, val spent: Long)
+
     class Result {
-        var used = 0L                       // group ms in the last hour
+        var used = 0L                       // group ms spent from the session limit
         var remaining = 0L                  // ms until the nearest limit, hourly or daily
         var availableAt = 0L                // when at least a minute is available again; 0 = already is
-        var hourRemaining = 0L              // ms until the hourly limit
+        var hourRemaining = 0L              // ms left of the session limit
         var dayUsed = 0L                    // group ms since midnight
         var dayRemaining = Long.MAX_VALUE   // ms until the daily limit; MAX = no daily limit
         var dayExhausted = false            // hit the daily limit
-        var returnAmount = 0L               // how much returns to the hourly limit next (the oldest visit in the window)
-        var returnAt = 0L                   // when that visit fully leaves the window; 0 = nothing to return
+        var returnAmount = 0L               // locked: the whole limit comes back when the lock ends
+        var returnAt = 0L                   // when the lock ends; 0 = not locked
     }
 
     /**
@@ -124,13 +130,13 @@ object Usage {
     }
 
     /**
-     * Rolling hour and (if dailyLimit > 0) the group's daily limit.
+     * Session limit (see forHour) and (if dailyLimit > 0) the group's daily limit.
      * excluded: intervals that don't count (time on the picker); day may be null, then
      * daily time is computed from raw only (raw must start at midnight).
      */
     fun forGroup(raw: Raw, pkgs: Set<String>, limit: Long, dailyLimit: Long, excluded: List<LongArray>,
-                 now: Long, day: Day?): Result {
-        val r = forHour(raw, pkgs, limit, excluded, now)
+                 now: Long, day: Day?, bucket: Bucket): Result {
+        val r = forHour(raw, pkgs, limit, excluded, now, bucket)
         r.hourRemaining = r.remaining
         val dayStart = day?.dayStart ?: dayStarts(1)[0]
         val split = if (day != null) maxOf(day.cutoff, dayStart) else dayStart
@@ -176,27 +182,25 @@ object Usage {
     private fun sumClipped(raw: Raw, pkgs: Set<String>, from: Long, to: Long, excluded: List<LongArray>?) =
         clipped(raw, pkgs, from, to, excluded).sumOf { it[1] - it[0] }
 
-    /** Rolling hour for a group. */
-    private fun forHour(raw: Raw, pkgs: Set<String>, limit: Long, excluded: List<LongArray>, now: Long): Result {
-        val iv = clipped(raw, pkgs, now - HOUR, now, excluded).sortedBy { it[0] }
+    /**
+     * The group's session limit is a budget that only goes down: nothing comes back while some of it is left.
+     * Once it runs out, the group is locked for a full hour from that moment, and after the lock the whole
+     * limit is there again.
+     */
+    private fun forHour(raw: Raw, pkgs: Set<String>, limit: Long, excluded: List<LongArray>, now: Long, b: Bucket): Result {
         val r = Result()
-        val used = iv.sumOf { it[1] - it[0] }
-        r.used = used
-        r.remaining = maxOf(0L, limit - used)
-        // Rolling hour: the oldest visit in the window returns to the limit when it leaves the window.
-        iv.firstOrNull()?.let { r.returnAmount = it[1] - it[0]; r.returnAt = it[1] + HOUR }
-        if (r.remaining < MIN) {
-            // How much has to leave the window for a minute to be available again.
-            var excess = used - (limit - MIN)
-            for (x in iv) {
-                val len = x[1] - x[0]
-                if (excess < len) {
-                    r.availableAt = x[0] + excess + HOUR
-                    break
-                }
-                excess -= len
-            }
+        if (b.lockUntil > now) {
+            r.used = limit
+            r.availableAt = b.lockUntil
+            r.returnAmount = limit
+            r.returnAt = b.lockUntil
+            return r
         }
+        // A lock that has ended starts the count anew: nothing before its end counts.
+        val from = maxOf(b.baseAt, b.lockUntil)
+        val before = if (b.lockUntil > b.baseAt) 0L else b.spent
+        r.used = before + clipped(raw, pkgs, from, now, excluded).sumOf { it[1] - it[0] }
+        r.remaining = maxOf(0L, limit - r.used)
         return r
     }
 

@@ -91,7 +91,7 @@
     <string name="guard_switch">Don\'t let the system stop Tempus</string>
     <string name="guard_hint">Tempus keeps an invisible 1-pixel window on screen, so the system doesn\'t stop it. While protection is on, Android shows a notification that Tempus is displaying over other apps.</string>
     <string name="about">About</string>
-    <string name="about_rolling">A limit applies to any 60 minutes in a row: time you spend becomes available again an hour later.</string>
+    <string name="about_rolling">A group’s limit only goes down: nothing comes back while some of it is left. When it runs out, the group is closed for one hour from that moment, then the whole limit is back.</string>
     <string name="about_icon">Icon: “Hourglass” (Lorc) and “Death Skull” (sbed), game-icons.net, CC BY 3.0.</string>
     <string name="version">Version %s</string>
 

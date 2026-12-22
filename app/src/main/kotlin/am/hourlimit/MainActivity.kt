@@ -307,7 +307,8 @@ private fun groupUsage(ctx: Context, groups: List<Group>): Pair<Map<String, Usag
     val usm = ctx.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
     val raw = Usage.scan(usm, minOf(Usage.dayStarts(1)[0], now - 2 * Usage.HOUR), now, Groups.allPackages(groups))
     val ex = LimitService.readExcluded(ctx)
-    val res = groups.associate { it.id to Usage.forGroup(raw, it.packages, it.limitMs, it.dailyLimitMs, ex, now, null) }
+    val res = groups.associate { it.id to Usage.forGroup(raw, it.packages, it.limitMs, it.dailyLimitMs, ex, now, null,
+        Prefs.bucket(ctx, it.id)) }
     val wk = groups.filter { it.weekendOn(now) }.associate { it.id to Weekend.state(ctx, it, raw, ex, now, null) }
     return res to wk
 }

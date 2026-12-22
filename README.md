@@ -2,11 +2,13 @@
 
 Screen-time limiter for Android, built for Xiaomi HyperOS. English and Russian UI.
 
-- **Groups of apps** with a limit per rolling hour and an optional daily limit.
+- **Groups of apps** with a session limit and an optional daily limit. The session limit only goes down; when it runs out, the group is closed for one hour from that moment, then the whole limit is back.
+- **YouTube Shorts as an app:** limit Shorts inside YouTube and browsers without limiting the rest. Uses an accessibility service, with a switch and a 10-minute pause for apps that refuse to work next to one.
 - **Ask before opening:** when you open an app from a group, Tempus asks how long to open it for.
 - **Weekend mode:** on chosen days the limits are off; after every 30 minutes in the group, a 5-minute break.
 - **Stats** by day, by hour and by app.
-- **Home screen widget:** screen time today and time in each group.
+- **Home screen widgets:** screen time today with the time left in each group, and a small one for a single number.
+- **Lock screen:** optionally shows the time left, in one of three layouts.
 - **Light, dark or system appearance.**
 
 <p>
@@ -22,6 +24,10 @@ Screen-time limiter for Android, built for Xiaomi HyperOS. English and Russian U
   <img src="screenshots/widget_dark.png" width="160">
 </p>
 
+## Install
+
+Ready APK: [release/tempus-5.10.apk](release/tempus-5.10.apk).
+
 ## Build
 
 ```
@@ -32,4 +38,4 @@ Needs JDK 17+ and Android SDK 37. Min Android 10.
 
 ## Permissions
 
-Usage access (to see which app is open) and display over other apps (to show the prompt and the block screen). On HyperOS, also allow autostart and set battery to “No restrictions”, otherwise the system may pause Tempus.
+Usage access (to see which app is open) and display over other apps (to show the prompt and the block screen). The Shorts limit also needs the Tempus accessibility service. On HyperOS, also allow autostart and set battery to “No restrictions”, otherwise the system may pause Tempus.

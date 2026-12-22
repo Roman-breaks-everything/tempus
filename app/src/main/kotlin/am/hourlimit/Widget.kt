@@ -42,7 +42,7 @@ object Widget {
             else Line(g.name, Fmt.dur(c, ws.left), c.getString(R.string.widget_of, Fmt.dur(c, Weekend.PLAY)), cap,
                 (ws.left * 100 / Weekend.PLAY).toInt(), 0)
         }
-        val r = Usage.forGroup(raw, g.packages, g.limitMs, g.dailyLimitMs, ex, now, null)
+        val r = Usage.forGroup(raw, g.packages, g.limitMs, g.dailyLimitMs, ex, now, null, Prefs.bucket(c, g.id))
         val daily = g.dailyLimitMs > 0
         if (r.dayExhausted) return Line(g.name, c.getString(R.string.widget_tomorrow), "", c.getString(R.string.widget_day_done), 0, 2)
         val cap = if (daily) c.getString(R.string.widget_day_left, Fmt.dur(c, r.dayRemaining)) else ""
