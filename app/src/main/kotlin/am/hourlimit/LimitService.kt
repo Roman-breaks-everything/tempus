@@ -45,6 +45,9 @@ class LimitService : Service() {
         private const val NOTIF_STATUS = 1
         private const val NOTIF_WARN = 2
         private const val NOTIF_GUARD = 3
+        private const val NOTIF_SETUP = 4
+        /** How often the settings Tempus depends on are re-read. */
+        private const val SETUP_CHECK = 3_000L
         private const val FREEZE_GAP = 15_000L
         private const val TICK = 1000L
         private const val SESSION_GRACE = 30_000L
@@ -277,6 +280,40 @@ class LimitService : Service() {
         }
     }
 
+    private var setupProblems: List<Int> = emptyList()
+    private var lastSetupCheck = 0L
+
+    /**
+     * Watches the settings Tempus depends on. When one is turned off (by the user or by the system),
+     * says so in a notification, in the status line and on the widgets; when it is back, takes that away.
+     */
+    private fun checkSetup(now: Long) {
+        if (now - lastSetupCheck < SETUP_CHECK) return
+        lastSetupCheck = now
+        val p = Setup.problems(this)
+        if (p == setupProblems) return
+        // Sound and a banner only when something new went off, not when the list got shorter.
+        val alert = p.any { it !in setupProblems }
+        setupProblems = p
+        FileLog.w("setup: off=${p.joinToString(",")}")
+        lastStatus = ""
+        Widget.updateAsync(this)
+        if (p.isEmpty()) {
+            nm.cancel(NOTIF_SETUP)
+            return
+        }
+        val text = getString(R.string.broken_text, Setup.names(this, p))
+        nm.notify(NOTIF_SETUP, Notification.Builder(this, CH_WARN)
+            .setSmallIcon(R.drawable.ic_stat)
+            .setContentTitle(getString(if (Setup.broken(p)) R.string.broken_title else R.string.partial_title))
+            .setContentText(text)
+            .setStyle(Notification.BigTextStyle().bigText(text))
+            .setContentIntent(openApp())
+            .setOngoing(true)
+            .setOnlyAlertOnce(!alert)
+            .build())
+    }
+
     private fun warnGuard(title: String, text: String) {
         FileLog.w("guard: $text")
         nm.notify(NOTIF_GUARD, Notification.Builder(this, CH_WARN)
@@ -298,6 +335,7 @@ class LimitService : Service() {
         lastTick = now
         syncKeepAlive()
         checkFreezeGuard(now, gap)
+        checkSetup(now)
 
         val groups = Groups.load(this).filter { it.enabled && it.packages.isNotEmpty() }
         val all = Groups.allPackages(groups)
@@ -675,6 +713,13 @@ class LimitService : Service() {
         statusShort = ""
         statusHead = ""
         statusBar = -1
+        // Nothing is counted or closed: say that instead of showing time that isn't real.
+        if (Setup.broken(setupProblems)) {
+            statusMain = getString(R.string.broken_status, Setup.names(this, setupProblems))
+            statusAll = statusMain
+            postStatus()
+            return
+        }
         if (groups.isEmpty()) {
             main = getString(R.string.status_none)
             all.append(main)

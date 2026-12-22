@@ -99,6 +99,15 @@ object Prefs {
             .putLong("spent_$groupId", b.spent).apply()
         return b
     }
+    /** Debuggable builds only: show the setup screen on every launch, as if nothing was turned on yet. */
+    fun debugSetup(c: Context) = sp(c).getBoolean("debug_setup", false)
+    fun setDebugSetup(c: Context, v: Boolean) = sp(c).edit().putBoolean("debug_setup", v).apply()
+    /** The first-run setup screen was shown and closed. */
+    fun setupSeen(c: Context) = sp(c).getBoolean("setup_seen", false)
+    fun setSetupSeen(c: Context) = sp(c).edit().putBoolean("setup_seen", true).apply()
+    /** The system notification dialog was already shown once. */
+    fun notifAsked(c: Context) = sp(c).getBoolean("notif_asked", false)
+    fun setNotifAsked(c: Context) = sp(c).edit().putBoolean("notif_asked", true).apply()
     fun lockMode(c: Context) = sp(c).getInt("lock_mode", 0)
     fun setLockMode(c: Context, v: Int) = sp(c).edit().putInt("lock_mode", v).apply()
 

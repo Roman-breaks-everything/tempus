@@ -50,7 +50,7 @@
     <string name="settings">Настройки</string>
 
     <!-- Groups -->
-    <string name="group_minutes">%d мин в час</string>
+    <string name="group_minutes">%d мин, потом час паузы</string>
     <string name="group_no_apps">Приложения не выбраны</string>
     <string name="group_apps">Приложения</string>
     <string name="group_rename">Переименовать</string>
@@ -70,7 +70,7 @@
     <!-- Stats -->
     <string name="stats_no_access">Нет доступа к истории использования.</string>
     <string name="loading">Загрузка…</string>
-    <string name="stats_group">%1$s · %2$d мин в час</string>
+    <string name="stats_group">%1$s · лимит сессии %2$d мин</string>
     <string name="stats_week">%s за 7 дней</string>
     <string name="col_time">Время</string>
     <string name="col_opens">Запуски</string>
@@ -105,7 +105,7 @@
     <string name="status_day"> · за день ещё %s</string>
     <string name="daily_switch">Лимит в день</string>
     <string name="daily_amount">%s в день</string>
-    <string name="group_left_hour">В этом часе осталось %1$s из %2$s</string>
+    <string name="group_left_hour">Осталось %1$s из %2$s</string>
     <string name="group_left_day">Сегодня осталось %1$s из %2$s</string>
     <string name="stats_by_day">По дням</string>
     <string name="stats_by_hour">По часам · %s</string>
@@ -113,7 +113,7 @@
     <string name="row_session">Время сессии</string>
     <string name="row_daily">Дневной лимит</string>
     <string name="of_limit">из %s</string>
-    <string name="hour_limit_label">Лимит в час</string>
+    <string name="hour_limit_label">Лимит сессии</string>
     <string name="returns_at">+%1$s вернётся в %2$s</string>
 
     <!-- Weekend -->
@@ -167,4 +167,47 @@
     <string name="small_widget_screen">Экранное время за сегодня</string>
     <string name="small_widget_desc">Экранное время за сегодня или остаток одной группы</string>
     <string name="small_widget_pick">Что показывать в этом виджете?</string>
+    <string name="setup_title">Настройте Tempus</string>
+    <string name="setup_sub_start">Включайте по порядку.</string>
+    <string name="setup_sub_left">Осталось: %d.</string>
+    <string name="setup_sub_done">Обязательное готово.</string>
+    <string name="setup_usage">Доступ к статистике</string>
+    <string name="setup_overlay">Показ поверх приложений</string>
+    <string name="setup_notif">Уведомления</string>
+    <string name="setup_battery">Батарея без ограничений</string>
+    <string name="setup_autostart">Автозапуск</string>
+    <string name="setup_shorts">Лимит для Shorts</string>
+    <string name="setup_usage_why">Считает время в приложениях</string>
+    <string name="setup_overlay_why">Окно выбора и блокировка</string>
+    <string name="setup_notif_why">Остаток времени в шторке</string>
+    <string name="setup_battery_why">Система не останавливает Tempus</string>
+    <string name="setup_autostart_why">Запуск после перезагрузки</string>
+    <string name="setup_shorts_why">Лимит только на Shorts</string>
+    <string name="setup_tap">Нажать: %s</string>
+    <string name="setup_usage_how">Tempus → Разрешить доступ</string>
+    <string name="setup_overlay_how">Tempus → Разрешить</string>
+    <string name="setup_battery_how">Без ограничений</string>
+    <string name="setup_autostart_how">Tempus → включить</string>
+    <string name="setup_open">Открыть</string>
+    <string name="setup_allow">Разрешить</string>
+    <string name="setup_more">Подробнее</string>
+    <string name="setup_done">Готово</string>
+    <string name="setup_later">Позже</string>
+    <string name="setup_on">Включено</string>
+    <string name="setup_off">Не включено</string>
+    <string name="setup_check">Проверьте сами</string>
+    <string name="setup_optional">По желанию</string>
+    <string name="setup_section">Состояние настроек</string>
+    <string name="setup_shorts_body">Shorts живёт внутри YouTube и браузера. Чтобы ограничить только его, Tempus нужна служба специальных возможностей. Она проверяет одно: открыт ли плеер Shorts. Ничего не сохраняет и не отправляет: у Tempus нет доступа в интернет.\n\nAndroid покажет строгое предупреждение — оно одинаковое для всех таких служб. Банковские приложения могут не открываться, пока служба включена: для этого есть пауза на 10 минут.</string>
+    <string name="setup_shorts_agree">Согласен, включить</string>
+    <string name="setup_shorts_no">Не нужно</string>
+    <string name="status_partial">Tempus работает не полностью. Выключено: %s.</string>
+    <string name="status_broken">Tempus не работает. Выключено: %s.</string>
+    <string name="status_no_service">Tempus не работает: служба остановлена.</string>
+    <string name="broken_title">Tempus не работает</string>
+    <string name="partial_title">Tempus работает не полностью</string>
+    <string name="broken_text">Выключено: %s. Нажмите, чтобы включить.</string>
+    <string name="broken_status">Tempus не работает. Выключено: %s.</string>
+    <string name="widget_broken">Не работает</string>
+    <string name="status_fix">Настроить</string>
 </resources>

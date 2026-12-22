@@ -75,6 +75,13 @@ object Widget {
                 byGroup[g.id] = l
             }
         }
+        // Tempus isn't doing its job (a setting is off or the service is gone): one muted line instead of the groups.
+        val broken = Setup.broken(Setup.problems(c)) || LimitService.instance == null
+        val down = Line(c.getString(R.string.widget_broken), "", "", "", 0, 2)
+        if (broken) {
+            lines.clear()
+            lines.add(down)
+        }
         // The look depends on size. The background matches HyperOS folders: the launcher cell is taller than wide,
         // so transparent margins are left at top and bottom to keep 2x2 square, like a folder.
         val density = c.resources.displayMetrics.density
@@ -104,7 +111,7 @@ object Widget {
                 else -> (avail / 28).toInt().coerceAtLeast(1)
             }
             // The one-number widget keeps its look at any size; a group that is gone or off falls back to the screen time.
-            val v = if (one) views(c, true, narrow, false, total, emptyList(), byGroup[Prefs.smallWidget(c, id)])
+            val v = if (one) views(c, true, narrow, false, total, emptyList(), if (broken) down else byGroup[Prefs.smallWidget(c, id)])
             else views(c, small, narrow, full, total, lines.take(rows), null)
             v.setViewPadding(R.id.widget_root, 0, pad, 0, pad)
             FileLog.w("widget $id: ${w.toInt()}x${h.toInt()} " +

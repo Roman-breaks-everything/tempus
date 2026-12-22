@@ -105,6 +105,15 @@ class MainActivity : ComponentActivity() {
     private val resumes = mutableIntStateOf(0)
     /** Page asked for by the launching intent (the widget opens Stats); -1 = none. */
     private val wantedTab = mutableIntStateOf(-1)
+    /** Debuggable builds: grows on every return to the app from outside, to show the setup screen again. */
+    private val entries = mutableIntStateOf(0)
+
+    override fun onRestart() {
+        super.onRestart()
+        // Coming back from a system screen opened by the setup list is not a new entry.
+        if (BuildConfig.DEBUG && !Setup.away && Prefs.debugSetup(this)) entries.intValue++
+        Setup.away = false
+    }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
@@ -115,11 +124,8 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         FileLog.init(this)
-        if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
-        }
         if (savedInstanceState == null) wantedTab.intValue = intent.getIntExtra(EXTRA_TAB, -1)
-        setContent { TempusTheme { MainScreen(resumes.intValue, wantedTab.intValue) { wantedTab.intValue = -1 } } }
+        setContent { TempusTheme { MainScreen(resumes.intValue, wantedTab.intValue, entries.intValue) { wantedTab.intValue = -1 } } }
     }
 
     companion object {
@@ -151,7 +157,7 @@ private fun loadLabels(c: Context): Map<String, String> {
 }
 
 @Composable
-private fun MainScreen(resumes: Int, wantedTab: Int, onTabShown: () -> Unit) {
+private fun MainScreen(resumes: Int, wantedTab: Int, entries: Int, onTabShown: () -> Unit) {
     val ctx = LocalContext.current
     val pager = rememberPagerState(initialPage = wantedTab.coerceIn(0, 2), pageCount = { 3 })
     val scope = rememberCoroutineScope()
@@ -165,6 +171,15 @@ private fun MainScreen(resumes: Int, wantedTab: Int, onTabShown: () -> Unit) {
         Triple(R.string.tab_stats, Icons.Filled.DateRange, 1),
         Triple(R.string.settings, Icons.Filled.Settings, 2),
     )
+    // First run: the setup list instead of the app, until it is closed with "Done" or "Later".
+    val debugSetup = BuildConfig.DEBUG && Prefs.debugSetup(ctx)
+    var setup by remember { mutableStateOf(debugSetup || (!Prefs.setupSeen(ctx) && !Setup.coreOn(ctx))) }
+    var demo by remember { mutableStateOf(debugSetup) }
+    if (BuildConfig.DEBUG) LaunchedEffect(entries) { if (entries > 0) { demo = true; setup = true } }
+    if (setup) {
+        SetupScreen(resumes, demo) { Prefs.setSetupSeen(ctx); setup = false; demo = false }
+        return
+    }
     Scaffold(
         bottomBar = {
             NavigationBar {
@@ -181,7 +196,7 @@ private fun MainScreen(resumes: Int, wantedTab: Int, onTabShown: () -> Unit) {
     ) { pad ->
         HorizontalPager(state = pager, modifier = Modifier.fillMaxSize().padding(pad), verticalAlignment = Alignment.Top) { page ->
             when (page) {
-                0 -> GroupsPage(resumes, labels)
+                0 -> GroupsPage(resumes, labels) { setup = true }
                 1 -> StatsPage(resumes, labels)
                 else -> SettingsPage(resumes)
             }
@@ -212,7 +227,7 @@ private fun TempusCard(content: @Composable () -> Unit) {
 // ---------------- Groups ----------------
 
 @Composable
-private fun GroupsPage(resumes: Int, labels: Map<String, String>) {
+private fun GroupsPage(resumes: Int, labels: Map<String, String>, onSetup: () -> Unit) {
     val ctx = LocalContext.current
     var groups by remember { mutableStateOf(Groups.load(ctx)) }
     var usage by remember { mutableStateOf<Map<String, Usage.Result>>(emptyMap()) }
@@ -240,14 +255,7 @@ private fun GroupsPage(resumes: Int, labels: Map<String, String>) {
     LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {
         item {
             PageTitle("Tempus")
-            Text(stringResource(if (usageOk && overlayOk) R.string.main_running else R.string.main_no_perms),
-                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 8.dp))
-            if (!usageOk) Button(onClick = { ctx.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) },
-                modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) { Text(stringResource(R.string.perm_usage)) }
-            if (!overlayOk) Button(onClick = {
-                ctx.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + ctx.packageName)))
-            }, modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) { Text(stringResource(R.string.perm_overlay)) }
+            StatusLine(resumes, onSetup)
         }
         items(groups, key = { it.id }) { g ->
             GroupCard(g, usage[g.id], weekend[g.id], labels, expanded[g.id] == true, onExpand = { expanded[g.id] = expanded[g.id] != true },
@@ -687,6 +695,13 @@ private fun SettingsPage(resumes: Int) {
     val ctx = LocalContext.current
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {
         item { PageTitle(stringResource(R.string.settings)) }
+        item {
+            // What is on and what is not, re-read every two seconds; anything missing can be turned on from here.
+            Section(stringResource(R.string.setup_section))
+            var tick by remember { mutableIntStateOf(0) }
+            LaunchedEffect(Unit) { while (true) { delay(2000); tick++ } }
+            SetupList(resumes * 1000 + tick, false)
+        }
         if (Build.VERSION.SDK_INT >= 31) item {
             // Appearance: system, light or dark. The system stores the choice and redraws the screens.
             Section(stringResource(R.string.theme))
@@ -791,6 +806,20 @@ private fun SettingsPage(resumes: Int) {
                     Switch(checked = guard, onCheckedChange = { guard = it; Prefs.setKeepAliveWindow(ctx, it) })
                 }
                 Text(stringResource(R.string.guard_hint), style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
+            }
+        }
+        if (BuildConfig.DEBUG) item {
+            // Debuggable builds only; the release build has neither the switch nor the code behind it.
+            Section("Debug")
+            var on by remember { mutableStateOf(Prefs.debugSetup(ctx)) }
+            TempusCard {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Show the setup screen on every launch", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                    Spacer(Modifier.width(8.dp))
+                    Switch(checked = on, onCheckedChange = { on = it; Prefs.setDebugSetup(ctx, it) })
+                }
+                Text("Every item looks off until its button is tapped.", style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
             }
         }

@@ -48,7 +48,7 @@
     <string name="settings">Settings</string>
 
     <!-- Groups -->
-    <string name="group_minutes">%d min per hour</string>
+    <string name="group_minutes">%d min, then an hour off</string>
     <string name="group_no_apps">No apps selected</string>
     <string name="group_apps">Apps</string>
     <string name="group_rename">Rename</string>
@@ -68,7 +68,7 @@
     <!-- Stats -->
     <string name="stats_no_access">No usage access.</string>
     <string name="loading">Loading…</string>
-    <string name="stats_group">%1$s · %2$d min per hour</string>
+    <string name="stats_group">%1$s · session limit %2$d min</string>
     <string name="stats_week">%s in 7 days</string>
     <string name="col_time">Time</string>
     <string name="col_opens">Opens</string>
@@ -103,7 +103,7 @@
     <string name="status_day"> · %s left today</string>
     <string name="daily_switch">Daily limit</string>
     <string name="daily_amount">%s per day</string>
-    <string name="group_left_hour">This hour: %1$s of %2$s left</string>
+    <string name="group_left_hour">%1$s of %2$s left</string>
     <string name="group_left_day">Today: %1$s of %2$s left</string>
     <string name="stats_by_day">By day</string>
     <string name="stats_by_hour">By hour · %s</string>
@@ -111,7 +111,7 @@
     <string name="row_session">Session time</string>
     <string name="row_daily">Daily limit</string>
     <string name="of_limit">of %s</string>
-    <string name="hour_limit_label">Hourly limit</string>
+    <string name="hour_limit_label">Session limit</string>
     <string name="returns_at">+%1$s back at %2$s</string>
 
     <!-- Weekend -->
@@ -165,4 +165,47 @@
     <string name="small_widget_screen">Screen time today</string>
     <string name="small_widget_desc">Screen time today or the time left in one group</string>
     <string name="small_widget_pick">What should this widget show?</string>
+    <string name="setup_title">Set up Tempus</string>
+    <string name="setup_sub_start">Turn these on in order.</string>
+    <string name="setup_sub_left">Left: %d.</string>
+    <string name="setup_sub_done">The essentials are ready.</string>
+    <string name="setup_usage">Usage access</string>
+    <string name="setup_overlay">Display over apps</string>
+    <string name="setup_notif">Notifications</string>
+    <string name="setup_battery">No battery restrictions</string>
+    <string name="setup_autostart">Autostart</string>
+    <string name="setup_shorts">Shorts limit</string>
+    <string name="setup_usage_why">Counts time in apps</string>
+    <string name="setup_overlay_why">The picker and the block screen</string>
+    <string name="setup_notif_why">Time left in the notification shade</string>
+    <string name="setup_battery_why">The system doesn\'t stop Tempus</string>
+    <string name="setup_autostart_why">Starts after a reboot</string>
+    <string name="setup_shorts_why">A limit for Shorts only</string>
+    <string name="setup_tap">Tap: %s</string>
+    <string name="setup_usage_how">Tempus → Permit access</string>
+    <string name="setup_overlay_how">Tempus → Allow</string>
+    <string name="setup_battery_how">No restrictions</string>
+    <string name="setup_autostart_how">Tempus → turn on</string>
+    <string name="setup_open">Open</string>
+    <string name="setup_allow">Allow</string>
+    <string name="setup_more">Details</string>
+    <string name="setup_done">Done</string>
+    <string name="setup_later">Later</string>
+    <string name="setup_on">On</string>
+    <string name="setup_off">Off</string>
+    <string name="setup_check">Check yourself</string>
+    <string name="setup_optional">Optional</string>
+    <string name="setup_section">Setup status</string>
+    <string name="setup_shorts_body">Shorts lives inside YouTube and the browser. To limit only Shorts, Tempus needs its accessibility service. The service checks one thing: whether the Shorts player is open. It stores nothing and sends nothing: Tempus has no internet access.\n\nAndroid will show a strong warning, the same for every such service. Banking apps may refuse to open while the service is on: there is a 10-minute pause for that.</string>
+    <string name="setup_shorts_agree">Agree, turn on</string>
+    <string name="setup_shorts_no">No, thanks</string>
+    <string name="status_partial">Tempus is only partly working. Turned off: %s.</string>
+    <string name="status_broken">Tempus is not working. Turned off: %s.</string>
+    <string name="status_no_service">Tempus is not working: its service is stopped.</string>
+    <string name="broken_title">Tempus is not working</string>
+    <string name="partial_title">Tempus is only partly working</string>
+    <string name="broken_text">Turned off: %s. Tap to turn it on.</string>
+    <string name="broken_status">Tempus is not working. Turned off: %s.</string>
+    <string name="widget_broken">Not working</string>
+    <string name="status_fix">Set up</string>
 </resources>
