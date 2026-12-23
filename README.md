@@ -27,6 +27,7 @@ Screen-time limiter for Android, built for Xiaomi HyperOS. English and Russian U
 <p>
   <img src="screenshots/widget.png" width="160">
   <img src="screenshots/widget_dark.png" width="160">
+  <img src="screenshots/lock.png" width="260">
 </p>
 
 ## Install
