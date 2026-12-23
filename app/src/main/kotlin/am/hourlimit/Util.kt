@@ -31,6 +31,8 @@ object Fmt {
     }
 
     fun time(t: Long): String = SimpleDateFormat("HH:mm", Locale.US).format(Date(t))
+    /** Date and time to the second, for the log. */
+    fun clockOfDay(t: Long): String = SimpleDateFormat("MM-dd HH:mm:ss", Locale.US).format(Date(t))
 
     /** "1 h 05 min" / "25 min". */
     fun dur(c: Context, ms: Long): String {
@@ -42,12 +44,22 @@ object Fmt {
 
 /** Log to files/log.txt (read via run-as) to investigate issues after logcat has rotated. */
 object FileLog {
-    private const val MAX = 512 * 1024L
+    private const val MAX = 2 * 1024 * 1024L
+    private var hooked = false
     private var file: File? = null
 
     @Synchronized fun init(c: Context) {
         App.ctx = c.applicationContext
         file = File(c.filesDir, "log.txt")
+        // A crash goes to the log too, then on to the system as usual.
+        if (!hooked) {
+            hooked = true
+            val next = Thread.getDefaultUncaughtExceptionHandler()
+            Thread.setDefaultUncaughtExceptionHandler { th, t ->
+                try { e("uncaught in ${th.name}", t) } catch (_: Throwable) {}
+                next?.uncaughtException(th, t)
+            }
+        }
     }
 
     @Synchronized fun w(msg: String) {
@@ -102,6 +114,12 @@ object Prefs {
     /** Debuggable builds only: show the setup screen on every launch, as if nothing was turned on yet. */
     fun debugSetup(c: Context) = sp(c).getBoolean("debug_setup", false)
     fun setDebugSetup(c: Context, v: Boolean) = sp(c).edit().putBoolean("debug_setup", v).apply()
+    /** When the service last ran its check: written every 15 s, read at start to see how long it was gone. */
+    fun alive(c: Context) = sp(c).getLong("diag_alive", 0L)
+    fun setAlive(c: Context, t: Long) = sp(c).edit().putLong("diag_alive", t).apply()
+    /** Time of the last process exit already written to the log. */
+    fun diagExit(c: Context) = sp(c).getLong("diag_exit", 0L)
+    fun setDiagExit(c: Context, t: Long) = sp(c).edit().putLong("diag_exit", t).apply()
     /** The first-run setup screen was shown and closed. */
     fun setupSeen(c: Context) = sp(c).getBoolean("setup_seen", false)
     fun setSetupSeen(c: Context) = sp(c).edit().putBoolean("setup_seen", true).apply()

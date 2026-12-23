@@ -123,6 +123,11 @@ class GateActivity : ComponentActivity() {
         }
     }
 
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        LimitService.instance?.gateEvent("new intent")
+    }
+
     override fun onResume() {
         super.onResume()
         LimitService.instance?.gateVisible(this, true)

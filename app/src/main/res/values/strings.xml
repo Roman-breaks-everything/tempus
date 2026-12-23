@@ -178,7 +178,7 @@
     <string name="setup_usage_why">Counts time in apps</string>
     <string name="setup_overlay_why">The picker and the block screen</string>
     <string name="setup_notif_why">Time left in the notification shade</string>
-    <string name="setup_battery_why">The system doesn\'t stop Tempus</string>
+    <string name="setup_battery_why">If Tempus ever stops working</string>
     <string name="setup_autostart_why">Starts after a reboot</string>
     <string name="setup_shorts_why">A limit for Shorts only</string>
     <string name="setup_tap">Tap: %s</string>

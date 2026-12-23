@@ -62,8 +62,8 @@ class LimitService : Service() {
 
         @Volatile var instance: LimitService? = null
 
-        fun start(c: Context) {
-            c.startForegroundService(Intent(c, LimitService::class.java))
+        fun start(c: Context, why: String = "activity") {
+            c.startForegroundService(Intent(c, LimitService::class.java).putExtra("why", why))
         }
 
         // Time spent on the picker is stored in files/excluded.txt ("start end" in ms) to survive restarts.
@@ -103,6 +103,7 @@ class LimitService : Service() {
     private var gate: GateActivity? = null
     private var gateShown = false             // the screen is in the foreground
     private var gateRequestedAt = 0L
+    private var gateLost = false              // the screen was up and got covered while it is still needed
 
     // Session.
     private var sessionBudget = 0L            // ms chosen in the picker; 0 = no session
@@ -133,6 +134,10 @@ class LimitService : Service() {
     private var lastScreenOn = false
     private var keepAlive: View? = null       // invisible 1x1 window: HyperOS doesn't freeze apps with a visible window
     private var paused = false
+    private var pausedAt = 0L
+    private var startLogged = false
+    private var lastEnv = ""
+    private var lastPower = 0L
 
     private val tick = object : Runnable {
         override fun run() {
@@ -145,7 +150,9 @@ class LimitService : Service() {
             if (!getSystemService(PowerManager::class.java).isInteractive) {
                 if (!paused) {
                     paused = true
-                    FileLog.w("paused: screen off")
+                    pausedAt = System.currentTimeMillis()
+                    Prefs.setAlive(this@LimitService, pausedAt)
+                    FileLog.w("paused: screen off, ${Diag.power(this@LimitService)}")
                 }
                 return
             }
@@ -156,7 +163,14 @@ class LimitService : Service() {
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
             if (i.action == Intent.ACTION_SCREEN_ON || i.action == Intent.ACTION_USER_PRESENT) {
-                if (paused) FileLog.w("resumed: ${i.action}")
+                if (paused) {
+                    // How late Tempus woke after the screen came on, and what was used while it wasn't looking.
+                    val now = System.currentTimeMillis()
+                    val ons = if (pausedAt > 0) Diag.screenOns(usm, pausedAt, now) else emptyList()
+                    val used = if (pausedAt > 0) Diag.groupUse(this@LimitService, usm, pausedAt, now) else 0L
+                    FileLog.w("resumed: ${i.action}, lag=${ons.firstOrNull()?.let { now - it } ?: -1} ms, " +
+                        "screen-ons while paused=${ons.size}, group apps used while paused=${used / 1000} s, ${Diag.power(this@LimitService)}")
+                }
                 paused = false
                 lastTick = System.currentTimeMillis() // a pause is not a freeze gap
                 handler.removeCallbacks(tick)
@@ -181,6 +195,21 @@ class LimitService : Service() {
         excluded.addAll(readExcluded(this))
         registerReceiver(screenReceiver, IntentFilter(Intent.ACTION_SCREEN_ON).apply { addAction(Intent.ACTION_USER_PRESENT) })
         FileLog.w("service created, excluded intervals: ${excluded.size}")
+        Diag.exits(this)
+        Diag.down(this, usm, lastTick)
+        lastEnv = Diag.env(this)
+        FileLog.w("env: $lastEnv")
+    }
+
+    /** The app was swiped away from recents. */
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        FileLog.w("task removed")
+        super.onTaskRemoved(rootIntent)
+    }
+
+    override fun onTrimMemory(level: Int) {
+        FileLog.w("trim memory: $level")
+        super.onTrimMemory(level)
     }
 
     /** Notification channels; calling again updates their names after a language change. */
@@ -204,6 +233,10 @@ class LimitService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // intent == null: the system brought the service back after killing the process.
+        val why = if (intent == null) "restarted by the system" else intent.getStringExtra("why") ?: "?"
+        if (!startLogged || why != "activity") FileLog.w("start command: $why")
+        startLogged = true
         handler.removeCallbacks(tick)
         handler.post(tick)
         return START_STICKY
@@ -269,6 +302,16 @@ class LimitService : Service() {
         lastScreenOn = screenOn
         if (now - lastAllowCheck < 60_000) return
         lastAllowCheck = now
+        val env = Diag.env(this)
+        if (env != lastEnv) {
+            lastEnv = env
+            FileLog.w("env: $env")
+        }
+        // Every ten minutes of screen-on time: what running has cost so far.
+        if (now - lastPower > 600_000) {
+            lastPower = now
+            FileLog.w("power: ${Diag.power(this)}")
+        }
         val inList = Prefs.inGameAllowlist(this)
         Prefs.setAllowlistState(this, inList)
         if (inList == false && keepAlive == null && !allowWarned) {
@@ -334,6 +377,10 @@ class LimitService : Service() {
         val dt = gap.coerceIn(0, 5000)
         lastTick = now
         syncKeepAlive()
+        // Any pause in the checks while the screen stays on, not only the long ones that raise a warning.
+        if (gap > 3000 && lastScreenOn && getSystemService(PowerManager::class.java).isInteractive) {
+            FileLog.w("tick gap: $gap ms, group apps used meanwhile=${Diag.groupUse(this, usm, lastTick, now) / 1000} s")
+        }
         checkFreezeGuard(now, gap)
         checkSetup(now)
 
@@ -355,7 +402,9 @@ class LimitService : Service() {
         val fgReal = fg != null
         if (fg == null && overlayKind == "picker" && pickerPkg != null) fg = pickerPkg
         // The app came on top of our screen (e.g. via recents): show the screen again.
-        val reopenGate = fgReal && overlayKind != null && !gateShown && now - gateRequestedAt > 2000
+        // Open the screen again if it never came up within 2 s, or at once if it came up and another window
+        // covered it (the app underneath finishing its own start, or the previous screen still closing).
+        val reopenGate = fgReal && overlayKind != null && !gateShown && (now - gateRequestedAt > 2000 || gateLost)
 
         var fgGroup: Group? = null
         var r: Usage.Result? = null
@@ -433,6 +482,7 @@ class LimitService : Service() {
         if (now - lastBeat > 15_000 || fg.toString() != lastFg) {
             lastBeat = now
             lastFg = fg.toString()
+            Prefs.setAlive(this, now)
             FileLog.w("tick fg=$fg group=${fgGroup?.id ?: "-"}" +
                 (if (r == null) "" else " used=${Fmt.min(r.used)} rem=${Fmt.min(r.remaining)}") +
                 " session=${if (sessionBudget == SESSION_ALL) "all" else Fmt.min(sessionBudget)}/${Fmt.min(sessionUsed)} overlay=$overlayKind")
@@ -567,7 +617,10 @@ class LimitService : Service() {
             // The remaining time changes while the picker is open (old time leaves the hour), so the number updates too.
             val cur = Gate.ui.value
             if (cur is GateUi.Picker && cur.remaining / 1000 != remaining / 1000) Gate.ui.value = cur.copy(remaining = remaining)
-            if (reopen) openGate()
+            if (reopen) {
+                FileLog.w("gate not visible ${System.currentTimeMillis() - gateRequestedAt} ms after opening, opening again")
+                openGate()
+            }
             return
         }
         hideOverlay()
@@ -580,7 +633,10 @@ class LimitService : Service() {
     private fun showBlocked(head: String, body: String, reopen: Boolean) {
         if (overlayKind == "blocked") {
             Gate.ui.value = GateUi.Blocked(head, body)
-            if (reopen) openGate()
+            if (reopen) {
+                FileLog.w("gate not visible ${System.currentTimeMillis() - gateRequestedAt} ms after opening, opening again")
+                openGate()
+            }
             return
         }
         hideOverlay()
@@ -592,6 +648,7 @@ class LimitService : Service() {
 
     private fun openGate() {
         gateRequestedAt = System.currentTimeMillis()
+        gateLost = false
         try {
             startActivity(Intent(this, GateActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION))
@@ -633,19 +690,34 @@ class LimitService : Service() {
     }
 
     fun gateCreated(a: GateActivity) {
+        FileLog.w("gate ui: created +${System.currentTimeMillis() - gateRequestedAt} ms")
         gate = a
+    }
+
+    /** Lifecycle of the gate window, timed from the last request to open it. */
+    fun gateEvent(what: String) {
+        FileLog.w("gate ui: $what +${System.currentTimeMillis() - gateRequestedAt} ms")
     }
 
     fun gateVisible(a: GateActivity, shown: Boolean) {
         Shorts.covered = shown
+        FileLog.w("gate ui: ${if (shown) "resumed" else "paused"} +${System.currentTimeMillis() - gateRequestedAt} ms" +
+            (if (a.isFinishing) " (finishing)" else "") + (if (gate !== a && gate != null) " (not the current one)" else ""))
         if (a.isFinishing) return
         if (gate === a || gate == null) {
             gate = a
             gateShown = shown
+            // Covered while still needed: don't wait for the next check, look right away who is on top.
+            if (!shown && overlayKind != null) {
+                gateLost = true
+                handler.removeCallbacks(tick)
+                handler.postDelayed(tick, 250)
+            }
         }
     }
 
     fun gateDestroyed(a: GateActivity) {
+        FileLog.w("gate ui: destroyed +${System.currentTimeMillis() - gateRequestedAt} ms" + (if (gate === a) " (the current one)" else ""))
         if (gate === a) {
             gate = null
             gateShown = false
@@ -835,8 +907,8 @@ class BootReceiver : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
         try {
             FileLog.init(c)
-            FileLog.w("boot/replace: ${i.action}")
-            LimitService.start(c)
+            FileLog.w("boot/replace: ${i.action}, uptime=${android.os.SystemClock.elapsedRealtime() / 1000} s")
+            LimitService.start(c, "receiver ${i.action?.substringAfterLast('.')}")
         } catch (t: Throwable) {
             android.util.Log.w(LimitService.TAG, "start on boot failed", t)
         }

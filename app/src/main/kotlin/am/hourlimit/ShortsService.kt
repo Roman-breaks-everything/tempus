@@ -44,7 +44,14 @@ class ShortsService : AccessibilityService() {
         return super.onUnbind(intent)
     }
 
-    override fun onInterrupt() {}
+    override fun onInterrupt() {
+        FileLog.w("shorts service interrupted")
+    }
+
+    override fun onDestroy() {
+        FileLog.w("shorts service destroyed")
+        super.onDestroy()
+    }
 
     override fun onAccessibilityEvent(e: AccessibilityEvent) {
         if (SystemClock.uptimeMillis() - lastCheck < DEBOUNCE_MS) return

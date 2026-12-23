@@ -71,7 +71,7 @@ object Setup {
     const val OPTIONAL = 3
 
     /** "Done" on the first-run screen needs these. */
-    val ESSENTIAL = listOf(USAGE, OVERLAY, NOTIF, BATTERY)
+    val ESSENTIAL = listOf(USAGE, OVERLAY, NOTIF)
 
     val NAME = intArrayOf(R.string.setup_usage, R.string.setup_overlay, R.string.setup_notif, R.string.setup_battery,
         R.string.setup_autostart, R.string.setup_shorts)
@@ -91,13 +91,14 @@ object Setup {
 
     /** Autostart is listed only where its screen exists (Xiaomi). */
     fun items(c: Context): List<Int> =
-        ESSENTIAL + (if (autostartIntent(c) != null) listOf(AUTOSTART) else emptyList()) + SHORTS
+        ESSENTIAL + BATTERY + (if (autostartIntent(c) != null) listOf(AUTOSTART) else emptyList()) + SHORTS
 
     fun state(c: Context, item: Int): Int = when (item) {
         USAGE -> if (hasUsageAccess(c)) ON else OFF
         OVERLAY -> if (Settings.canDrawOverlays(c)) ON else OFF
         NOTIF -> if (c.getSystemService(NotificationManager::class.java).areNotificationsEnabled()) ON else OFF
-        BATTERY -> if (c.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(c.packageName)) ON else OFF
+        // Not required: measured on HyperOS 4, Tempus runs the same without it. Offered as a fix if it ever stops.
+        BATTERY -> if (c.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(c.packageName)) ON else OPTIONAL
         AUTOSTART -> UNKNOWN
         else -> if (Shorts.isEnabled(c) || Shorts.pauseUntil(c) > System.currentTimeMillis()) ON else OPTIONAL
     }
@@ -200,15 +201,16 @@ fun SetupList(refresh: Int, sequential: Boolean, stateOf: (Int) -> Int = { -1 },
     val items = remember { Setup.items(ctx) }
     // stateOf may override the real state (the debug walk-through); -1 = use the real one.
     val states = remember(refresh) { items.associateWith { i -> stateOf(i).takeIf { it >= 0 } ?: Setup.state(ctx, i) } }
-    val ordered = items.filter { it != Setup.SHORTS }
+    // Items that go in order; optional ones (battery, Shorts) can be opened at any time.
+    val ordered = items.filter { it in Setup.ESSENTIAL || it == Setup.AUTOSTART }
     val active = ordered.firstOrNull { states[it] != Setup.ON }
     var shortsInfo by remember { mutableStateOf(false) }
 
     Column {
         items.forEachIndexed { index, item ->
             val st = states.getValue(item)
-            val waiting = sequential && item != Setup.SHORTS && active != null && ordered.indexOf(item) > ordered.indexOf(active)
-            val open = st != Setup.ON && !waiting && (!sequential || item == active || item == Setup.SHORTS)
+            val waiting = sequential && item in ordered && active != null && ordered.indexOf(item) > ordered.indexOf(active)
+            val open = st != Setup.ON && !waiting && (!sequential || item == active || item !in ordered)
             Card(
                 modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).alpha(if (waiting) 0.45f else 1f),
                 shape = RoundedCornerShape(16.dp),

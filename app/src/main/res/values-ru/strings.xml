@@ -180,7 +180,7 @@
     <string name="setup_usage_why">Считает время в приложениях</string>
     <string name="setup_overlay_why">Окно выбора и блокировка</string>
     <string name="setup_notif_why">Остаток времени в шторке</string>
-    <string name="setup_battery_why">Система не останавливает Tempus</string>
+    <string name="setup_battery_why">Если Tempus перестаёт работать</string>
     <string name="setup_autostart_why">Запуск после перезагрузки</string>
     <string name="setup_shorts_why">Лимит только на Shorts</string>
     <string name="setup_tap">Нажать: %s</string>
