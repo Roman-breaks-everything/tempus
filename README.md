@@ -2,8 +2,8 @@
 
 Screen-time limiter for Android, built for Xiaomi HyperOS. English and Russian UI.
 
-- **Groups of apps** with a session limit and an optional daily limit. The session limit only goes down; when it runs out, the group is closed for one hour from that moment, then the whole limit is back.
-- **Ask before opening:** when you open an app from a group, Tempus asks how long to open it for.
+- **Groups of apps** with a session limit and an optional daily limit. When the session limit runs out, the group is closed for an hour, then the whole limit is back; until then, used time does not come back. At midnight the group opens and the limit is full again.
+- **Ask before opening:** when you open an app from a group, Tempus asks how long to open it for: a slider that snaps to marks and ticks on each one.
 - **YouTube Shorts as an app:** limit Shorts inside YouTube and browsers without limiting the rest. Uses an accessibility service, with a switch and a 10-minute pause for apps that refuse to work next to one.
 - **Weekend mode:** on chosen days the limits are off; after every 30 minutes in the group, a 5-minute break.
 - **Setup list** on first run and in settings: which system settings Tempus needs, what each is for and whether it is on. If one gets turned off later, Tempus says so in the app, in a notification and on the widgets.

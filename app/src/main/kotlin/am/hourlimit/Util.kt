@@ -9,6 +9,39 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+/**
+ * The language chosen for Tempus in the system settings reaches activities, but a service and a widget
+ * provider keep reading strings in the system language. This hands them a context in the app's language.
+ */
+object Loc {
+    private var base: Context? = null
+    private var tags = ""
+    private var config: android.content.res.Configuration? = null
+    private var made: Context? = null
+    private var checkedAt = 0L
+
+    @Synchronized
+    fun wrap(c: Context): Context {
+        if (android.os.Build.VERSION.SDK_INT < 33) return c
+        val now = android.os.SystemClock.elapsedRealtime()
+        val cfg = c.resources.configuration
+        if (c !== base || now - checkedAt > 2000 || config?.diff(cfg) != 0) {
+            checkedAt = now
+            // No language picked for Tempus: the system one, asked for by name, since the context may hold a stale one.
+            val t = try {
+                val lm = c.getSystemService(android.app.LocaleManager::class.java)
+                lm.applicationLocales.toLanguageTags().ifEmpty { lm.systemLocales.toLanguageTags() }
+            } catch (e: Throwable) { "" }
+            if (c !== base || t != tags || config?.diff(cfg) != 0) {
+                base = c; tags = t; config = android.content.res.Configuration(cfg)
+                made = if (t.isEmpty()) null else c.createConfigurationContext(
+                    android.content.res.Configuration(cfg).apply { setLocales(android.os.LocaleList.forLanguageTags(t)) })
+            }
+        }
+        return made ?: c
+    }
+}
+
 /** Application context for code that has no Context at hand (set by the first component that starts). */
 object App {
     @Volatile var ctx: Context? = null
@@ -120,6 +153,9 @@ object Prefs {
     /** Time of the last process exit already written to the log. */
     fun diagExit(c: Context) = sp(c).getLong("diag_exit", 0L)
     fun setDiagExit(c: Context, t: Long) = sp(c).edit().putLong("diag_exit", t).apply()
+    /** The time picked on the slider last: minutes, null = all remaining; 1 before the first pick. */
+    fun lastPick(c: Context): Int? = sp(c).getInt("last_pick", 1).takeIf { it > 0 }
+    fun setLastPick(c: Context, minutes: Int?) = sp(c).edit().putInt("last_pick", minutes ?: -1).apply()
     /** The first-run setup screen was shown and closed. */
     fun setupSeen(c: Context) = sp(c).getBoolean("setup_seen", false)
     fun setSetupSeen(c: Context) = sp(c).edit().putBoolean("setup_seen", true).apply()
@@ -146,10 +182,6 @@ object Prefs {
         null
     }
 
-    fun setAllowlistState(c: Context, inList: Boolean?) =
-        sp(c).edit().putString("allowlist_state", if (inList == null) "unknown" else if (inList) "yes" else "no").apply()
-
-    fun allowlistState(c: Context): String = sp(c).getString("allowlist_state", "unknown") ?: "unknown"
 }
 
 /**

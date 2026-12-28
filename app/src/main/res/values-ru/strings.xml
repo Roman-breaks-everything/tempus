@@ -1,29 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Picker on open -->
-    <string name="picker_body">На сколько открыть? Лимит «%1$s»: осталось %2$s.</string>
+    <string name="picker_body">На сколько открыть? %1$s: осталось %2$s.</string>
     <string name="picker_min">%d мин</string>
-    <string name="picker_all">На всё время — %s</string>
     <string name="picker_skip">Не открывать</string>
 
     <!-- Block screen -->
-    <string name="limit_title">Лимит израсходован</string>
-    <string name="limit_body">Группа «%1$s» снова будет доступна в %2$s.</string>
+    <string name="limit_title">Лимит исчерпан</string>
+    <string name="limit_body">Группа «%1$s» откроется в %2$s.</string>
     <string name="session_title">Время вышло</string>
     <plurals name="session_body">
-        <item quantity="one">Выбранная %1$d минута в %2$s истекла.</item>
-        <item quantity="few">Выбранные %1$d минуты в %2$s истекли.</item>
-        <item quantity="many">Выбранные %1$d минут в %2$s истекли.</item>
-        <item quantity="other">Выбранные %1$d минуты в %2$s истекли.</item>
+        <item quantity="one">%1$d минута в %2$s закончилась.</item>
+        <item quantity="few">%1$d минуты в %2$s закончились.</item>
+        <item quantity="many">%1$d минут в %2$s закончились.</item>
+        <item quantity="other">%1$d минуты в %2$s закончились.</item>
     </plurals>
-    <string name="session_body_time">Выбранное время в %1$s (%2$s) истекло.</string>
+    <string name="session_body_time">Время в %1$s (%2$s) закончилось.</string>
     <string name="close">Закрыть</string>
 
     <!-- Notification -->
     <string name="status_left">%1$s: осталось %2$s из %3$s</string>
-    <string name="status_session"> · сеанс: ещё %s</string>
-    <string name="status_closed">%1$s: доступно с %2$s</string>
-    <string name="status_closed_plain">%1$s: лимит израсходован</string>
+    <string name="status_session"> · открыто ещё на %s</string>
+    <string name="status_closed">%1$s: откроется в %2$s</string>
+    <string name="status_closed_plain">%1$s: лимит исчерпан</string>
     <string name="status_none">Нет активных лимитов</string>
     <string name="status_starting">Запуск…</string>
     <string name="channel_status">Оставшееся время</string>
@@ -32,13 +31,11 @@
     <!-- Alerts -->
     <string name="warn_minute_title">Осталась 1 минута</string>
     <string name="warn_minute_body">%s закроется через минуту.</string>
-    <string name="warn_limit_body">%1$s: доступно с %2$s.</string>
-    <string name="warn_again_title">Лимит восстановлен</string>
-    <string name="warn_again_body">%1$s: доступно %2$s.</string>
-    <string name="guard_gap_title">Tempus был остановлен</string>
-    <string name="guard_gap_body">HyperOS приостановила Tempus на %d с. Чтобы этого не было, включи защиту от заморозки в настройках.</string>
-    <string name="guard_list_title">Tempus может останавливаться</string>
-    <string name="guard_list_body">Tempus пропал из белого списка HyperOS. Включи защиту в настройках или подключи телефон к компьютеру, чтобы вернуть его в список.</string>
+    <string name="warn_limit_body">%1$s: откроется в %2$s.</string>
+    <string name="warn_again_title">Лимит вернулся</string>
+    <string name="warn_again_body">%1$s: снова %2$s.</string>
+    <string name="guard_gap_title">Система останавливала Tempus</string>
+    <string name="guard_gap_body">HyperOS останавливала Tempus на %d с. Чтобы этого не было, включите защиту от заморозки в настройках.</string>
 
     <!-- Main screen -->
     <string name="main_running">При открытии приложения из группы появится вопрос, на сколько минут его открыть.</string>
@@ -68,7 +65,7 @@
     <string name="new_group">Группа %d</string>
 
     <!-- Stats -->
-    <string name="stats_no_access">Нет доступа к истории использования.</string>
+    <string name="stats_no_access">Нет доступа к статистике использования.</string>
     <string name="loading">Загрузка…</string>
     <string name="stats_group">%1$s · лимит сессии %2$d мин</string>
     <string name="stats_week">%s за 7 дней</string>
@@ -87,48 +84,45 @@
     <string name="language">Язык</string>
     <string name="language_system">Системный</string>
     <string name="guard">Защита от заморозки</string>
-    <string name="guard_yes">Tempus в белом списке HyperOS, защита не нужна.</string>
-    <string name="guard_no">Tempus нет в белом списке HyperOS — включи защиту.</string>
-    <string name="guard_unknown">Ещё не проверено.</string>
     <string name="guard_switch">Не давать системе останавливать Tempus</string>
     <string name="guard_hint">Tempus держит на экране невидимое окно размером в 1 пиксель, и система его не останавливает. Пока защита включена, Android показывает уведомление о том, что Tempus работает поверх других приложений.</string>
     <string name="about">О приложении</string>
-    <string name="about_rolling">Лимит группы только убывает: пока он не потрачен, ничего не возвращается. Когда он кончается, группа закрывается на час с этого момента, потом лимит возвращается целиком.</string>
+    <string name="about_rolling">Когда лимит группы кончается, группа закрывается на час, потом лимит возвращается целиком. До этого потраченное время не возвращается. В полночь группа открывается, и лимит снова полный.</string>
     <string name="about_icon">Иконка: «Hourglass» (Lorc) и «Death Skull» (sbed), game-icons.net, CC BY 3.0.</string>
     <string name="version">Версия %s</string>
 
     <!-- Daily limit -->
-    <string name="limit_day_title">Дневной лимит израсходован</string>
-    <string name="limit_day_body">Группа «%1$s» снова будет доступна завтра.</string>
-    <string name="warn_limit_day_body">%1$s: доступно завтра.</string>
-    <string name="status_closed_day">%1$s: доступно завтра</string>
-    <string name="status_day"> · за день ещё %s</string>
-    <string name="daily_switch">Лимит в день</string>
+    <string name="limit_day_title">Дневной лимит исчерпан</string>
+    <string name="limit_day_body">Группа «%1$s» откроется завтра.</string>
+    <string name="warn_limit_day_body">%1$s: откроется завтра.</string>
+    <string name="status_closed_day">%1$s: откроется завтра</string>
+    <string name="status_day"> · на сегодня осталось %s</string>
+    <string name="daily_switch">Дневной лимит</string>
     <string name="daily_amount">%s в день</string>
     <string name="group_left_hour">Осталось %1$s из %2$s</string>
     <string name="group_left_day">Сегодня осталось %1$s из %2$s</string>
     <string name="stats_by_day">По дням</string>
     <string name="stats_by_hour">По часам · %s</string>
     <string name="stats_apps">Приложения · %s</string>
-    <string name="row_session">Время сессии</string>
+    <string name="row_session">Лимит сессии</string>
     <string name="row_daily">Дневной лимит</string>
     <string name="of_limit">из %s</string>
     <string name="hour_limit_label">Лимит сессии</string>
     <string name="returns_at">+%1$s вернётся в %2$s</string>
 
     <!-- Weekend -->
-    <string name="break_title">Сделай перерыв на 5 минут!</string>
+    <string name="break_title">Перерыв 5 минут</string>
     <string name="status_break">%1$s: перерыв до %2$s</string>
     <string name="status_weekend">%1$s: выходной · перерыв через %2$s</string>
     <string name="weekend_days">Выходные дни</string>
-    <string name="weekend_hint">В эти дни лимиты не действуют. После каждых 30 минут в приложениях группы — перерыв: группа закрывается на 5 минут.</string>
+    <string name="weekend_hint">В эти дни лимиты не действуют. Каждые 30 минут в приложениях группы — перерыв: группа закрывается на 5 минут.</string>
     <string name="weekend_today">Сегодня выходной</string>
     <string name="row_break">До перерыва</string>
     <string name="break_until">Перерыв до %s</string>
 
     <!-- Widget -->
     <string name="widget_title">Экранное время сегодня</string>
-    <string name="widget_desc">Общее экранное время и время каждой группы за сегодня</string>
+    <string name="widget_desc">Общее экранное время и время каждой группы сегодня</string>
 
     <!-- Appearance -->
     <string name="theme">Оформление</string>
@@ -139,22 +133,22 @@
     <string name="shorts_service_desc">Определяет, когда на экране плеер YouTube Shorts (в приложении YouTube и в браузере), чтобы считать время и применять лимит. Другие приложения не читает.</string>
     <string name="shorts">YouTube Shorts</string>
     <string name="shorts_state_on">Служба Shorts включена. Добавьте «YouTube Shorts» в группу, чтобы ограничить его.</string>
-    <string name="shorts_state_off">Служба Shorts выключена: Shorts не считается и не ограничивается.</string>
+    <string name="shorts_state_off">Служба Shorts выключена: время в Shorts не считается, лимит не действует.</string>
     <string name="shorts_state_paused">Служба Shorts на паузе и включится сама.</string>
     <string name="shorts_no_group">«YouTube Shorts» пока нет ни в одной группе: выберите его в списке приложений группы.</string>
     <string name="shorts_switch">Служба Shorts</string>
     <string name="shorts_pause">Выключить службу Shorts на %1$d минут</string>
     <string name="shorts_pause_left">Включится через %1$s · нажмите, чтобы включить сейчас</string>
-    <string name="shorts_hint">Некоторые банковские приложения не открываются, пока включена любая служба спецвозможностей. Выключайте службу перед входом в них.</string>
-    <string name="shorts_no_permission">Tempus не может сам переключать свою службу. Выдайте разрешение один раз с компьютера: adb shell pm grant am.hourlimit android.permission.WRITE_SECURE_SETTINGS. Или переключайте «Tempus: лимит Shorts» в настройках спецвозможностей.</string>
-    <string name="shorts_open_settings">Открыть настройки спецвозможностей</string>
+    <string name="shorts_hint">Некоторые банковские приложения не открываются, пока включена любая служба специальных возможностей. Выключайте службу перед входом в них.</string>
+    <string name="shorts_no_permission">Tempus не может сам переключать свою службу. Выдайте разрешение один раз с компьютера: adb shell pm grant am.hourlimit android.permission.WRITE_SECURE_SETTINGS. Или переключайте «Tempus: лимит Shorts» в настройках специальных возможностей.</string>
+    <string name="shorts_open_settings">Открыть настройки специальных возможностей</string>
     <string name="shorts_status_off">Служба Shorts выключена</string>
     <string name="shorts_status_paused">Служба Shorts на паузе до %1$s</string>
     <string name="widget_today">экран сегодня</string>
     <string name="widget_of">из %1$s</string>
     <string name="widget_at">в %1$s</string>
     <string name="widget_tomorrow">завтра</string>
-    <string name="widget_day_left">за день осталось %1$s</string>
+    <string name="widget_day_left">на сегодня осталось %1$s</string>
     <string name="widget_day_done">Дневной лимит исчерпан</string>
     <string name="channel_lock">Оставшееся время (экран блокировки)</string>
     <string name="lock">Экран блокировки</string>
@@ -164,29 +158,29 @@
     <string name="lock_bar">Текущая группа с полосой</string>
     <string name="lock_hint">Показывает оставшееся время уведомлением на экране блокировки. Если его там нет, разрешите Tempus уведомления на экране блокировки в настройках системы.</string>
     <string name="small_widget">Tempus: одно число</string>
-    <string name="small_widget_screen">Экранное время за сегодня</string>
-    <string name="small_widget_desc">Экранное время за сегодня или остаток одной группы</string>
+    <string name="small_widget_screen">Экранное время сегодня</string>
+    <string name="small_widget_desc">Экранное время сегодня или остаток одной группы</string>
     <string name="small_widget_pick">Что показывать в этом виджете?</string>
     <string name="setup_title">Настройте Tempus</string>
     <string name="setup_sub_start">Включайте по порядку.</string>
     <string name="setup_sub_left">Осталось: %d.</string>
     <string name="setup_sub_done">Обязательное готово.</string>
-    <string name="setup_usage">Доступ к статистике</string>
-    <string name="setup_overlay">Показ поверх приложений</string>
+    <string name="setup_usage">Доступ к статистике использования</string>
+    <string name="setup_overlay">Поверх других приложений</string>
     <string name="setup_notif">Уведомления</string>
     <string name="setup_battery">Батарея без ограничений</string>
     <string name="setup_autostart">Автозапуск</string>
-    <string name="setup_shorts">Лимит для Shorts</string>
+    <string name="setup_shorts">Лимит Shorts</string>
     <string name="setup_usage_why">Считает время в приложениях</string>
-    <string name="setup_overlay_why">Окно выбора и блокировка</string>
-    <string name="setup_notif_why">Остаток времени в шторке</string>
+    <string name="setup_overlay_why">Показывает свои окна поверх приложений</string>
+    <string name="setup_notif_why">Остаток времени в шторке уведомлений</string>
     <string name="setup_battery_why">Если Tempus перестаёт работать</string>
     <string name="setup_autostart_why">Запуск после перезагрузки</string>
-    <string name="setup_shorts_why">Лимит только на Shorts</string>
+    <string name="setup_shorts_why">Отдельный лимит на Shorts</string>
     <string name="setup_tap">Нажать: %s</string>
-    <string name="setup_usage_how">Tempus → Разрешить доступ</string>
-    <string name="setup_overlay_how">Tempus → Разрешить</string>
-    <string name="setup_battery_how">Без ограничений</string>
+    <string name="setup_usage_how">Tempus → Разрешить доступ к статистике использования</string>
+    <string name="setup_overlay_how">Tempus → Показывать поверх других приложений</string>
+    <string name="setup_battery_how">Нет ограничений</string>
     <string name="setup_autostart_how">Tempus → включить</string>
     <string name="setup_open">Открыть</string>
     <string name="setup_allow">Разрешить</string>
@@ -210,4 +204,6 @@
     <string name="broken_status">Tempus не работает. Выключено: %s.</string>
     <string name="widget_broken">Не работает</string>
     <string name="status_fix">Настроить</string>
+    <string name="picker_go">Открыть</string>
+    <string name="picker_all_short">Всё</string>
 </resources>

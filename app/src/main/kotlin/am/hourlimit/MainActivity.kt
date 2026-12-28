@@ -795,12 +795,9 @@ private fun SettingsPage(resumes: Int) {
         }
         item {
             Section(stringResource(R.string.guard))
-            val st = remember(resumes) { Prefs.allowlistState(ctx) }
             var guard by remember { mutableStateOf(Prefs.keepAliveWindow(ctx)) }
             TempusCard {
-                Text(stringResource(when (st) { "yes" -> R.string.guard_yes; "no" -> R.string.guard_no; else -> R.string.guard_unknown }),
-                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(R.string.guard_switch), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
                     Spacer(Modifier.width(8.dp))
                     Switch(checked = guard, onCheckedChange = { guard = it; Prefs.setKeepAliveWindow(ctx, it) })

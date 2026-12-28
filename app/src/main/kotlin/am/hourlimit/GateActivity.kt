@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
@@ -29,6 +30,14 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -161,7 +170,7 @@ private fun GateScreen(ui: GateUi) {
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
             modifier = Modifier.fillMaxWidth().widthIn(max = 480.dp),
         ) {
-            Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 16.dp)) {
+            Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 10.dp)) {
                 when (ui) {
                     is GateUi.Picker -> PickerContent(ui)
                     is GateUi.Blocked -> BlockedContent(ui)
@@ -171,44 +180,94 @@ private fun GateScreen(ui: GateUi) {
     }
 }
 
+/** Minutes offered on the slider; the last stop, after these, is "all the time that is left". */
+private val STOPS = intArrayOf(1, 2, 3, 4, 5, 7, 10, 15, 20, 30, 45, 60)
+
+/**
+ * The picker: one slider with a mark for every stop. The thumb snaps to the marks and the phone ticks
+ * on each one; the button below opens the app for the chosen time.
+ */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 private fun PickerContent(ui: GateUi.Picker) {
+    val ctx = LocalContext.current
     val svc = LimitService.instance
-    Text(ui.label, style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurface)
-    Spacer(Modifier.height(12.dp))
+    // null stands for "all remaining".
+    val stops: List<Int?> = STOPS.filter { it <= ui.remaining / Usage.MIN }.map { it as Int? } + listOf<Int?>(null)
+    // Start where the last choice was (or the nearest shorter stop); the very first time, at the shortest.
+    var chosen by remember { mutableStateOf(Prefs.lastPick(ctx)) }
+    val index = when (val c = chosen) {
+        null -> stops.lastIndex
+        else -> stops.indexOfLast { it != null && it <= c }.coerceAtLeast(0)
+    }
+    val value = stops[index]
+
+    // Two type sizes only: the app name with the chosen time, and everything else.
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(ui.label, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1, modifier = Modifier.weight(1f))
+        Text(if (value == null) stringResource(R.string.picker_all_short) else stringResource(R.string.picker_min, value),
+            style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+    }
     Text(stringResource(R.string.picker_body, ui.group, Fmt.min(ui.remaining)),
-        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    Spacer(Modifier.height(20.dp))
-    val choices = LimitService.CHOICES.filter { it <= ui.remaining / Usage.MIN }
-    choices.chunked(3).forEach { row ->
-        Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            row.forEach { m ->
-                FilledTonalButton(onClick = { svc?.pick(m) }, modifier = Modifier.weight(1f)) {
-                    Text(stringResource(R.string.picker_min, m))
-                }
-            }
-            repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 4.dp))
+    if (stops.size > 1) {
+        val state = remember(stops.size) {
+            androidx.compose.material3.SliderState(index.toFloat(), (stops.size - 2).coerceAtLeast(0), 0f..stops.lastIndex.toFloat())
         }
+        Slider(
+            state = state,
+            onValueChange = {
+                state.value = it
+                val i = Math.round(it).coerceIn(0, stops.lastIndex)
+                if (i != index) {
+                    chosen = stops[i]
+                    // One tick per mark, like a dial.
+                    tick(ctx)
+                }
+            },
+            modifier = Modifier.fillMaxWidth().padding(top = 4.dp).height(36.dp),
+            // The stock thumb and track are built for a full-screen page; in a dialog they dwarf the text.
+            thumb = {
+                Box(Modifier.size(18.dp).background(MaterialTheme.colorScheme.primary, CircleShape))
+            },
+            track = {
+                SliderDefaults.Track(
+                    sliderState = it, modifier = Modifier.height(4.dp),
+                    thumbTrackGapSize = 0.dp, trackInsideCornerSize = 0.dp, drawStopIndicator = null,
+                )
+            },
+        )
     }
-    Spacer(Modifier.height(4.dp))
-    Button(onClick = { svc?.pick(null) }, modifier = Modifier.fillMaxWidth()) {
-        Text(stringResource(R.string.picker_all, Fmt.min(ui.remaining)))
-    }
-    Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.End) {
+    Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.End,
+        verticalAlignment = Alignment.CenterVertically) {
         TextButton(onClick = { svc?.decline() }) { Text(stringResource(R.string.picker_skip)) }
+        Spacer(Modifier.width(8.dp))
+        Button(onClick = { Prefs.setLastPick(ctx, value); svc?.pick(value) }) { Text(stringResource(R.string.picker_go)) }
     }
 }
 
 @Composable
 private fun BlockedContent(ui: GateUi.Blocked) {
-    Text("⌛", fontSize = 32.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
-    Spacer(Modifier.height(12.dp))
-    Text(ui.head, style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurface,
-        modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
-    Spacer(Modifier.height(12.dp))
+    Text(ui.head, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
     Text(ui.body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
-    Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.End) {
+        modifier = Modifier.padding(top = 4.dp))
+    Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.End) {
         TextButton(onClick = { LimitService.instance?.dismissBlocked() }) { Text(stringResource(R.string.close)) }
+    }
+}
+
+/**
+ * A short tick straight from the vibrator. View haptics are dropped when the system
+ * "vibrate on touch" switch is off, and the slider is unusable without them.
+ */
+private fun tick(context: android.content.Context) {
+    val vib = context.getSystemService(android.os.Vibrator::class.java) ?: return
+    val effect = android.os.VibrationEffect.createPredefined(android.os.VibrationEffect.EFFECT_TICK)
+    if (android.os.Build.VERSION.SDK_INT >= 33) {
+        vib.vibrate(effect, android.os.VibrationAttributes.createForUsage(android.os.VibrationAttributes.USAGE_MEDIA))
+    } else {
+        vib.vibrate(effect)
     }
 }

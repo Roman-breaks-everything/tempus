@@ -27,7 +27,7 @@ object Widget {
         App.ctx = app
         worker.execute {
             try {
-                update(app)
+                update(Loc.wrap(app))
             } catch (t: Throwable) {
                 FileLog.e("widget update failed", t)
             }

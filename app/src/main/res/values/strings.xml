@@ -3,12 +3,11 @@
     <!-- Picker on open -->
     <string name="picker_body">Open for how long? %1$s: %2$s left.</string>
     <string name="picker_min">%d min</string>
-    <string name="picker_all">All remaining — %s</string>
     <string name="picker_skip">Don\'t open</string>
 
     <!-- Block screen -->
     <string name="limit_title">Limit reached</string>
-    <string name="limit_body">%1$s will be available again at %2$s.</string>
+    <string name="limit_body">%1$s opens again at %2$s.</string>
     <string name="session_title">Time\'s up</string>
     <plurals name="session_body">
         <item quantity="one">Your %1$d minute in %2$s is up.</item>
@@ -19,8 +18,8 @@
 
     <!-- Notification -->
     <string name="status_left">%1$s: %2$s of %3$s left</string>
-    <string name="status_session"> · session: %s left</string>
-    <string name="status_closed">%1$s: available at %2$s</string>
+    <string name="status_session"> · open for %s more</string>
+    <string name="status_closed">%1$s: opens at %2$s</string>
     <string name="status_closed_plain">%1$s: limit reached</string>
     <string name="status_none">No active limits</string>
     <string name="status_starting">Starting…</string>
@@ -30,13 +29,11 @@
     <!-- Alerts -->
     <string name="warn_minute_title">1 minute left</string>
     <string name="warn_minute_body">%s closes in a minute.</string>
-    <string name="warn_limit_body">%1$s: available at %2$s.</string>
-    <string name="warn_again_title">Limit restored</string>
-    <string name="warn_again_body">%1$s: %2$s available.</string>
-    <string name="guard_gap_title">Tempus was stopped</string>
-    <string name="guard_gap_body">HyperOS paused Tempus for %d s. To prevent this, turn on freeze protection in settings.</string>
-    <string name="guard_list_title">Tempus may get stopped</string>
-    <string name="guard_list_body">Tempus is no longer on the HyperOS allowlist. Turn on protection in settings, or connect the phone to a computer to add it back.</string>
+    <string name="warn_limit_body">%1$s: opens at %2$s.</string>
+    <string name="warn_again_title">Limit is back</string>
+    <string name="warn_again_body">%1$s: %2$s to use.</string>
+    <string name="guard_gap_title">The system stopped Tempus</string>
+    <string name="guard_gap_body">HyperOS stopped Tempus for %d s. To prevent this, turn on freeze protection in settings.</string>
 
     <!-- Main screen -->
     <string name="main_running">When you open an app from a group, Tempus will ask how long to open it for.</string>
@@ -66,7 +63,7 @@
     <string name="new_group">Group %d</string>
 
     <!-- Stats -->
-    <string name="stats_no_access">No usage access.</string>
+    <string name="stats_no_access">No access to app usage data.</string>
     <string name="loading">Loading…</string>
     <string name="stats_group">%1$s · session limit %2$d min</string>
     <string name="stats_week">%s in 7 days</string>
@@ -85,21 +82,18 @@
     <string name="language">Language</string>
     <string name="language_system">System</string>
     <string name="guard">Freeze protection</string>
-    <string name="guard_yes">Tempus is on the HyperOS allowlist, no protection needed.</string>
-    <string name="guard_no">Tempus isn\'t on the HyperOS allowlist — turn on protection.</string>
-    <string name="guard_unknown">Not checked yet.</string>
     <string name="guard_switch">Don\'t let the system stop Tempus</string>
     <string name="guard_hint">Tempus keeps an invisible 1-pixel window on screen, so the system doesn\'t stop it. While protection is on, Android shows a notification that Tempus is displaying over other apps.</string>
     <string name="about">About</string>
-    <string name="about_rolling">A group’s limit only goes down: nothing comes back while some of it is left. When it runs out, the group is closed for one hour from that moment, then the whole limit is back.</string>
+    <string name="about_rolling">When a group’s limit runs out, the group is closed for an hour, then the whole limit is back. Until then, time you have used does not come back. At midnight the group opens and the limit is full again.</string>
     <string name="about_icon">Icon: “Hourglass” (Lorc) and “Death Skull” (sbed), game-icons.net, CC BY 3.0.</string>
     <string name="version">Version %s</string>
 
     <!-- Daily limit -->
     <string name="limit_day_title">Daily limit reached</string>
-    <string name="limit_day_body">%1$s will be available again tomorrow.</string>
-    <string name="warn_limit_day_body">%1$s: available tomorrow.</string>
-    <string name="status_closed_day">%1$s: available tomorrow</string>
+    <string name="limit_day_body">%1$s opens again tomorrow.</string>
+    <string name="warn_limit_day_body">%1$s: opens tomorrow.</string>
+    <string name="status_closed_day">%1$s: opens tomorrow</string>
     <string name="status_day"> · %s left today</string>
     <string name="daily_switch">Daily limit</string>
     <string name="daily_amount">%s per day</string>
@@ -108,18 +102,18 @@
     <string name="stats_by_day">By day</string>
     <string name="stats_by_hour">By hour · %s</string>
     <string name="stats_apps">Apps · %s</string>
-    <string name="row_session">Session time</string>
+    <string name="row_session">Session limit</string>
     <string name="row_daily">Daily limit</string>
     <string name="of_limit">of %s</string>
     <string name="hour_limit_label">Session limit</string>
     <string name="returns_at">+%1$s back at %2$s</string>
 
     <!-- Weekend -->
-    <string name="break_title">Take a break for 5 minutes!</string>
+    <string name="break_title">Take a 5-minute break</string>
     <string name="status_break">%1$s: break until %2$s</string>
     <string name="status_weekend">%1$s: weekend · break in %2$s</string>
     <string name="weekend_days">Weekend days</string>
-    <string name="weekend_hint">On these days the limits are off. After every 30 minutes in the group\'s apps, the group is blocked for a 5-minute break.</string>
+    <string name="weekend_hint">On these days the limits are off. After every 30 minutes in the group\'s apps, the group is closed for a 5-minute break.</string>
     <string name="weekend_today">Weekend mode today</string>
     <string name="row_break">Until break</string>
     <string name="break_until">Break until %s</string>
@@ -137,17 +131,17 @@
     <string name="shorts_service_desc">Detects when the YouTube Shorts player is on screen (YouTube app and browser) to count time and apply the limit. Does not read other apps.</string>
     <string name="shorts">YouTube Shorts</string>
     <string name="shorts_state_on">The Shorts service is on. Add “YouTube Shorts” to a group to limit it.</string>
-    <string name="shorts_state_off">The Shorts service is off: Shorts is not counted or limited.</string>
+    <string name="shorts_state_off">The Shorts service is off: time in Shorts is not counted or limited.</string>
     <string name="shorts_state_paused">The Shorts service is paused and will turn back on by itself.</string>
     <string name="shorts_no_group">“YouTube Shorts” is not in any group yet: pick it in a group’s app list.</string>
     <string name="shorts_switch">Shorts service</string>
-    <string name="shorts_pause">Turn Shorts service off for %1$d minutes</string>
+    <string name="shorts_pause">Turn the Shorts service off for %1$d minutes</string>
     <string name="shorts_pause_left">Back on in %1$s · tap to turn on now</string>
     <string name="shorts_hint">Some banking apps refuse to open while any accessibility service is on. Turn the service off before opening them.</string>
     <string name="shorts_no_permission">Tempus cannot switch its service by itself. Grant it once from a computer: adb shell pm grant am.hourlimit android.permission.WRITE_SECURE_SETTINGS. Or switch “Tempus: Shorts limit” in the accessibility settings.</string>
     <string name="shorts_open_settings">Open accessibility settings</string>
-    <string name="shorts_status_off">Shorts service is off</string>
-    <string name="shorts_status_paused">Shorts service paused until %1$s</string>
+    <string name="shorts_status_off">The Shorts service is off</string>
+    <string name="shorts_status_paused">The Shorts service is paused until %1$s</string>
     <string name="widget_today">screen today</string>
     <string name="widget_of">of %1$s</string>
     <string name="widget_at">at %1$s</string>
@@ -167,23 +161,23 @@
     <string name="small_widget_pick">What should this widget show?</string>
     <string name="setup_title">Set up Tempus</string>
     <string name="setup_sub_start">Turn these on in order.</string>
-    <string name="setup_sub_left">Left: %d.</string>
+    <string name="setup_sub_left">%d to go.</string>
     <string name="setup_sub_done">The essentials are ready.</string>
-    <string name="setup_usage">Usage access</string>
-    <string name="setup_overlay">Display over apps</string>
+    <string name="setup_usage">Access to app usage data</string>
+    <string name="setup_overlay">Display over other apps</string>
     <string name="setup_notif">Notifications</string>
     <string name="setup_battery">No battery restrictions</string>
     <string name="setup_autostart">Autostart</string>
     <string name="setup_shorts">Shorts limit</string>
     <string name="setup_usage_why">Counts time in apps</string>
-    <string name="setup_overlay_why">The picker and the block screen</string>
+    <string name="setup_overlay_why">Shows its windows over apps</string>
     <string name="setup_notif_why">Time left in the notification shade</string>
     <string name="setup_battery_why">If Tempus ever stops working</string>
     <string name="setup_autostart_why">Starts after a reboot</string>
     <string name="setup_shorts_why">A limit for Shorts only</string>
     <string name="setup_tap">Tap: %s</string>
-    <string name="setup_usage_how">Tempus → Permit access</string>
-    <string name="setup_overlay_how">Tempus → Allow</string>
+    <string name="setup_usage_how">Tempus → Permit access to app usage data</string>
+    <string name="setup_overlay_how">Tempus → Allow display over other apps</string>
     <string name="setup_battery_how">No restrictions</string>
     <string name="setup_autostart_how">Tempus → turn on</string>
     <string name="setup_open">Open</string>
@@ -193,11 +187,11 @@
     <string name="setup_later">Later</string>
     <string name="setup_on">On</string>
     <string name="setup_off">Off</string>
-    <string name="setup_check">Check yourself</string>
+    <string name="setup_check">Check it yourself</string>
     <string name="setup_optional">Optional</string>
     <string name="setup_section">Setup status</string>
     <string name="setup_shorts_body">Shorts lives inside YouTube and the browser. To limit only Shorts, Tempus needs its accessibility service. The service checks one thing: whether the Shorts player is open. It stores nothing and sends nothing: Tempus has no internet access.\n\nAndroid will show a strong warning, the same for every such service. Banking apps may refuse to open while the service is on: there is a 10-minute pause for that.</string>
-    <string name="setup_shorts_agree">Agree, turn on</string>
+    <string name="setup_shorts_agree">Agree and turn on</string>
     <string name="setup_shorts_no">No, thanks</string>
     <string name="status_partial">Tempus is only partly working. Turned off: %s.</string>
     <string name="status_broken">Tempus is not working. Turned off: %s.</string>
@@ -208,4 +202,6 @@
     <string name="broken_status">Tempus is not working. Turned off: %s.</string>
     <string name="widget_broken">Not working</string>
     <string name="status_fix">Set up</string>
+    <string name="picker_go">Open</string>
+    <string name="picker_all_short">All</string>
 </resources>

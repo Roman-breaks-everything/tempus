@@ -183,11 +183,24 @@ object Usage {
         clipped(raw, pkgs, from, to, excluded).sumOf { it[1] - it[0] }
 
     /**
-     * The group's session limit is a budget that only goes down: nothing comes back while some of it is left.
-     * Once it runs out, the group is locked for a full hour from that moment, and after the lock the whole
-     * limit is there again.
+     * The session limit lives within one day: at midnight the whole limit is back and a lock, if any, ends.
+     * Returns the state as of today; the same object if nothing changed.
      */
-    private fun forHour(raw: Raw, pkgs: Set<String>, limit: Long, excluded: List<LongArray>, now: Long, b: Bucket): Result {
+    fun today(b: Bucket): Bucket {
+        val dayStart = dayStarts(1)[0]
+        return if (b.baseAt in 1 until dayStart) Bucket(minOf(b.lockUntil, dayStart), dayStart, 0L) else b
+    }
+
+    /** When a lock that starts now ends: in an hour, but not later than midnight. */
+    fun lockEnd(now: Long) = minOf(now + HOUR, dayStarts(1)[0] + DAY)
+
+    /**
+     * The group's session limit is a budget that only goes down: nothing comes back while some of it is left.
+     * Once it runs out, the group is locked for an hour from that moment (or until midnight, if that is sooner),
+     * and after the lock the whole limit is there again.
+     */
+    private fun forHour(raw: Raw, pkgs: Set<String>, limit: Long, excluded: List<LongArray>, now: Long, saved: Bucket): Result {
+        val b = today(saved)
         val r = Result()
         if (b.lockUntil > now) {
             r.used = limit

@@ -104,6 +104,10 @@ class LimitService : Service() {
     private var gateShown = false             // the screen is in the foreground
     private var gateRequestedAt = 0L
     private var gateLost = false              // the screen was up and got covered while it is still needed
+    private var gateSeen = false              // the screen answered the last request to open it
+    private var gateTries = 0                 // quick repeats of a request that got no answer
+    /** Group id -> the end of the lock the "limit reached" notification was already shown for. */
+    private val limitWarned = HashMap<String, Long>()
 
     // Session.
     private var sessionBudget = 0L            // ms chosen in the picker; 0 = no session
@@ -130,7 +134,6 @@ class LimitService : Service() {
 
     // Freeze protection.
     private var lastAllowCheck = 0L
-    private var allowWarned = false
     private var lastScreenOn = false
     private var keepAlive: View? = null       // invisible 1x1 window: HyperOS doesn't freeze apps with a visible window
     private var paused = false
@@ -178,6 +181,9 @@ class LimitService : Service() {
             }
         }
     }
+
+    /** Strings in the language chosen for Tempus, not in the system one. */
+    override fun getResources(): android.content.res.Resources = Loc.wrap(baseContext).resources
 
     override fun onCreate() {
         super.onCreate()
@@ -292,7 +298,7 @@ class LimitService : Service() {
         }
     }
 
-    /** Protection check: is Tempus on the HyperOS allowlist and were there any gaps. */
+    /** Protection check: were there any gaps while the screen was on. The allowlist state goes to the log with env. */
     private fun checkFreezeGuard(now: Long, gap: Long) {
         val screenOn = getSystemService(PowerManager::class.java).isInteractive
         if (gap > FREEZE_GAP && screenOn && lastScreenOn && keepAlive == null) {
@@ -311,15 +317,6 @@ class LimitService : Service() {
         if (now - lastPower > 600_000) {
             lastPower = now
             FileLog.w("power: ${Diag.power(this)}")
-        }
-        val inList = Prefs.inGameAllowlist(this)
-        Prefs.setAllowlistState(this, inList)
-        if (inList == false && keepAlive == null && !allowWarned) {
-            allowWarned = true
-            FileLog.w("not in game allowlist")
-            warnGuard(getString(R.string.guard_list_title), getString(R.string.guard_list_body))
-        } else if (inList == true) {
-            allowWarned = false
         }
     }
 
@@ -404,7 +401,10 @@ class LimitService : Service() {
         // The app came on top of our screen (e.g. via recents): show the screen again.
         // Open the screen again if it never came up within 2 s, or at once if it came up and another window
         // covered it (the app underneath finishing its own start, or the previous screen still closing).
-        val reopenGate = fgReal && overlayKind != null && !gateShown && (now - gateRequestedAt > 2000 || gateLost)
+        // A screen that hasn't even been created is asked for again every 0.4 s: right after a launch from the
+        // home screen the system sometimes drops the first request.
+        val neverCame = !gateSeen && gateTries < 6 && now - gateRequestedAt > 350
+        val reopenGate = fgReal && overlayKind != null && !gateShown && (now - gateRequestedAt > 2000 || gateLost || neverCame)
 
         var fgGroup: Group? = null
         var r: Usage.Result? = null
@@ -414,6 +414,9 @@ class LimitService : Service() {
         for (g in groups) {
             val weekend = g.weekendOn(now)
             var b = Prefs.bucket(this, g.id)
+            // A new day: the whole limit is back, and yesterday's lock is over.
+            val fresh = Usage.today(b)
+            if (fresh !== b) b = Prefs.setBucket(this, g.id, fresh)
             if (b.baseAt == 0L) b = Prefs.setBucket(this, g.id, Usage.Bucket(0L, now, 0L))
             // The lock has ended: the whole limit is back, count anew from the end of the lock.
             else if (b.lockUntil <= now && b.lockUntil > b.baseAt) b = Prefs.setBucket(this, g.id, Usage.Bucket(b.lockUntil, b.lockUntil, 0L))
@@ -429,9 +432,9 @@ class LimitService : Service() {
                 }
             }
             var gr = Usage.forGroup(raw, g.packages, g.limitMs, g.dailyLimitMs, ex, now, day, b)
-            // The session limit ran out: lock the group for a full hour from this moment.
+            // The session limit ran out: lock the group for an hour from this moment, but not past midnight.
             if (!weekend && b.lockUntil <= now && gr.hourRemaining < EMPTY) {
-                b = Prefs.setBucket(this, g.id, Usage.Bucket(now + Usage.HOUR, now, 0L))
+                b = Prefs.setBucket(this, g.id, Usage.Bucket(Usage.lockEnd(now), now, 0L))
                 FileLog.w("hour lock: ${g.id} until ${Fmt.time(b.lockUntil)}")
                 gr = Usage.forGroup(raw, g.packages, g.limitMs, g.dailyLimitMs, ex, now, day, b)
             }
@@ -510,8 +513,12 @@ class LimitService : Service() {
             val body = if (r.dayExhausted) getString(R.string.limit_day_body, fgGroup.name)
             else getString(R.string.limit_body, fgGroup.name, again)
             if (fg != sentHomeFor) {
-                warn(title, if (r.dayExhausted) getString(R.string.warn_limit_day_body, fgGroup.name)
-                else getString(R.string.warn_limit_body, fgGroup.name, again))
+                // One notification per lock: opening the closed app again shows the block screen, without the sound.
+                if (limitWarned[fgGroup.id] != r.availableAt) {
+                    limitWarned[fgGroup.id] = r.availableAt
+                    warn(title, if (r.dayExhausted) getString(R.string.warn_limit_day_body, fgGroup.name)
+                    else getString(R.string.warn_limit_body, fgGroup.name, again))
+                }
                 Stats.add(this, fg, Stats.BLOCK)
             }
             // Go home first, then show the block screen, so it ends up on top.
@@ -649,6 +656,11 @@ class LimitService : Service() {
     private fun openGate() {
         gateRequestedAt = System.currentTimeMillis()
         gateLost = false
+        gateTries = if (gateSeen) 0 else gateTries + 1
+        gateSeen = false
+        // Look again soon: if the screen doesn't come up, the request is repeated without waiting for the next check.
+        handler.removeCallbacks(tick)
+        handler.postDelayed(tick, 400)
         try {
             startActivity(Intent(this, GateActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION))
@@ -692,10 +704,12 @@ class LimitService : Service() {
     fun gateCreated(a: GateActivity) {
         FileLog.w("gate ui: created +${System.currentTimeMillis() - gateRequestedAt} ms")
         gate = a
+        gateSeen = true
     }
 
     /** Lifecycle of the gate window, timed from the last request to open it. */
     fun gateEvent(what: String) {
+        gateSeen = true
         FileLog.w("gate ui: $what +${System.currentTimeMillis() - gateRequestedAt} ms")
     }
 
