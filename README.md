@@ -1,16 +1,29 @@
 # Tempus
 
-Screen-time limiter for Android, built for Xiaomi HyperOS. English and Russian UI.
+A screen-time limiter for Android, built on and for Xiaomi HyperOS. English and Russian UI. No internet permission: nothing leaves the phone.
 
-- **Groups of apps** with a session limit and an optional daily limit. When the session limit runs out, the group is closed for an hour, then the whole limit is back; until then, used time does not come back. At midnight the group opens and the limit is full again.
-- **Ask before opening:** when you open an app from a group, Tempus asks how long to open it for: a slider that snaps to marks and ticks on each one.
-- **YouTube Shorts as an app:** limit Shorts inside YouTube and browsers without limiting the rest. Uses an accessibility service, with a switch and a 10-minute pause for apps that refuse to work next to one.
-- **Weekend mode:** on chosen days the limits are off; after every 30 minutes in the group, a 5-minute break.
-- **Setup list** on first run and in settings: which system settings Tempus needs, what each is for and whether it is on. If one gets turned off later, Tempus says so in the app, in a notification and on the widgets.
-- **Stats** by day, by hour and by app.
-- **Home screen widgets:** screen time today with the time left in each group, and a small one for a single number.
+## How the limit works
+
+Apps are put into groups. Each group has a **session limit** of 1 to 60 minutes.
+
+1. When you open an app from a group, Tempus asks how long to open it for.
+2. When that time is up, Tempus closes the app. You can open it again while some of the session limit is left.
+3. When the session limit runs out, the group is closed for an hour. After that the whole limit is back.
+4. Until the limit runs out, used time does not come back, however long you wait.
+5. At midnight every group opens and its limit is full again, even in the middle of that hour.
+
+A group can also have a **daily limit**: when it is reached, the group stays closed until tomorrow.
+
+## Features
+
+- **Time picker:** a slider that snaps to marks (1, 2, 3, 4, 5, 7, 10 … 60 minutes, or all that is left) and ticks on each mark. It starts where you left it last time.
+- **YouTube Shorts as an app:** limit Shorts inside the YouTube app and the Vivaldi browser without limiting the rest of YouTube. This needs an accessibility service; there is a switch for it and a 10-minute pause for banking apps that refuse to open next to one.
+- **Weekend mode:** on the days you choose the limits are off; after every 30 minutes in a group's apps, the group is closed for a 5-minute break.
+- **Setup list** on first run and in settings: which system settings Tempus needs, what each one is for and whether it is on. If one is turned off later, Tempus says so in the app, in a notification and on the widgets.
+- **Stats** by day, by hour and by app: time, times opened, blocks and how often you chose “Don't open”.
+- **Home screen widgets:** screen time today with the time left in each group, and a small widget for a single number.
 - **Lock screen:** optionally shows the time left, in one of three layouts.
-- **Light, dark or system appearance.**
+- **Appearance:** light, dark or system. **Language:** English, Russian or system.
 
 <p>
   <img src="screenshots/groups.png" width="200">
@@ -34,21 +47,30 @@ Screen-time limiter for Android, built for Xiaomi HyperOS. English and Russian U
 
 Download the APK from the [latest release](https://github.com/Roman-breaks-everything/tempus/releases/latest). Android 10 or newer.
 
+## Setup
+
+On first run Tempus lists the system settings it needs and opens the right screen for each. The names below are the ones HyperOS shows.
+
+Required:
+
+- **Access to app usage data** (Tempus → Permit access to app usage data): to see which app is on screen and for how long.
+- **Display over other apps** (Tempus → Allow display over other apps): to show the time picker and the “Limit reached” window over the app.
+- **Notifications:** the time left in the notification shade, a warning a minute before the time is up, and a notice when a limit is back.
+
+Optional:
+
+- **Autostart:** so that Tempus comes back after a reboot. Tempus cannot read this setting, so the list asks you to check it yourself.
+- **Battery saver → No restrictions:** not needed in normal use. In five and a half days on HyperOS 4 with the default “Battery saver (recommended)”, the system never froze Tempus. The item is there as a fix if Tempus ever stops working.
+- **Accessibility service “Tempus: Shorts limit”:** only for the Shorts limit. It checks one thing: whether the Shorts player is on screen.
+
 ## Build
 
 ```
 ./gradlew assembleRelease
 ```
 
-Needs JDK 17+ and Android SDK 37. Add `-Pdebuggable` for a debuggable build: it can show the setup screen on every launch, and its files can be read over adb.
+Needs JDK 17 or newer and the Android SDK. Add `-Pdebuggable` for a debuggable build: it has a switch that shows the setup screen on every launch, and its files can be read over adb.
 
-## Permissions
+## Credits
 
-Tempus lists these on first run and opens the right system screen for each:
-
-- **Usage access:** to see which app is on screen and for how long.
-- **Display over other apps:** to show the time picker and the block screen.
-- **Notifications:** the time left, and a warning when a limit is about to end.
-- **Accessibility service** (optional): only for the Shorts limit.
-
-On HyperOS, allow autostart so that Tempus comes back after a reboot. Setting battery to “No restrictions” is optional: on HyperOS 4 Tempus ran the same without it, so it is offered only as a fix if Tempus ever stops.
+Icon: “Hourglass” (Lorc) and “Death Skull” (sbed), [game-icons.net](https://game-icons.net), CC BY 3.0.
