@@ -219,8 +219,9 @@ private fun PickerContent(ui: GateUi.Picker) {
         Slider(
             state = state,
             onValueChange = {
-                state.value = it
                 val i = Math.round(it).coerceIn(0, stops.lastIndex)
+                // With two stops the slider has no steps in between and would not snap by itself.
+                state.value = if (stops.size == 2) i.toFloat() else it
                 if (i != index) {
                     chosen = stops[i]
                     // One tick per mark, like a dial.
