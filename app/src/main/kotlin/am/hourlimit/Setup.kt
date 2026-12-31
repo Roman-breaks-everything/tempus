@@ -13,6 +13,7 @@ import android.os.PowerManager
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -211,8 +212,14 @@ fun SetupList(refresh: Int, sequential: Boolean, stateOf: (Int) -> Int = { -1 },
             val st = states.getValue(item)
             val waiting = sequential && item in ordered && active != null && ordered.indexOf(item) > ordered.indexOf(active)
             val open = st != Setup.ON && !waiting && (!sequential || item == active || item !in ordered)
+            // An item that is on can be tapped to look at its system screen (or to turn it off there).
+            val check = Modifier.clip(RoundedCornerShape(16.dp)).clickable {
+                if (item == Setup.SHORTS) ctx.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                else Setup.open(ctx, item)
+            }
             Card(
-                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).alpha(if (waiting) 0.45f else 1f),
+                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).alpha(if (waiting) 0.45f else 1f)
+                    .then(if (st == Setup.ON) check else Modifier),
                 shape = RoundedCornerShape(16.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
             ) {
@@ -229,7 +236,11 @@ fun SetupList(refresh: Int, sequential: Boolean, stateOf: (Int) -> Int = { -1 },
                         Text(stringResource(Setup.NAME[item]), style = MaterialTheme.typography.titleMedium,
                             modifier = Modifier.weight(1f))
                         when {
-                            st == Setup.ON -> Chip(stringResource(R.string.setup_on), tone(0))
+                            st == Setup.ON -> {
+                                Chip(stringResource(R.string.setup_on), tone(0))
+                                Text("›", style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 6.dp))
+                            }
                             st == Setup.UNKNOWN -> Chip(stringResource(R.string.setup_check), tone(3))
                             st == Setup.OPTIONAL -> Chip(stringResource(R.string.setup_optional), tone(3))
                             !sequential -> Chip(stringResource(R.string.setup_off), tone(1))

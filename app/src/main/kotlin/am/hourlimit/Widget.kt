@@ -47,8 +47,9 @@ object Widget {
         if (r.dayExhausted) return Line(g.name, c.getString(R.string.widget_tomorrow), "", c.getString(R.string.widget_day_done), 0, 2)
         val cap = if (daily) c.getString(R.string.widget_day_left, Fmt.dur(c, r.dayRemaining)) else ""
         if (r.availableAt > 0) return Line(g.name, c.getString(R.string.widget_at, Fmt.time(r.availableAt)), "", cap, 0, 2)
-        val pct = (r.hourRemaining * 100 / maxOf(1L, g.limitMs)).toInt().coerceIn(0, 100)
-        return Line(g.name, Fmt.dur(c, r.hourRemaining), c.getString(R.string.widget_of, Fmt.dur(c, g.limitMs)), cap, pct,
+        // The time the group can really be open for: the smaller of what is left of the session and of the day.
+        val pct = (r.remaining * 100 / maxOf(1L, g.limitMs)).toInt().coerceIn(0, 100)
+        return Line(g.name, Fmt.dur(c, r.remaining), c.getString(R.string.widget_of, Fmt.dur(c, g.limitMs)), cap, pct,
             if (pct < 25) 1 else 0)
     }
 
@@ -132,7 +133,10 @@ object Widget {
 
         v.setTextViewText(R.id.total, if (total < 0) "—" else Fmt.dur(c, total))
         v.removeAllViews(R.id.rows)
+        // Captions are set here, in the app's language: text left in the layout is resolved by the launcher
+        // in the system language.
         if (small) {
+            v.setTextViewText(R.id.title, c.getString(R.string.widget_title))
             val group = smallLine != null
             v.setViewVisibility(R.id.title, if (group) View.GONE else View.VISIBLE)
             v.setViewVisibility(R.id.total, if (group) View.GONE else View.VISIBLE)
@@ -141,6 +145,8 @@ object Widget {
             return v
         }
         val sp = android.util.TypedValue.COMPLEX_UNIT_SP
+        v.setTextViewText(R.id.title, c.getString(R.string.widget_today))
+        v.setTextViewText(R.id.title_top, c.getString(R.string.widget_today))
         v.setViewVisibility(R.id.title, if (narrow) View.GONE else View.VISIBLE)
         v.setViewVisibility(R.id.title_top, if (narrow) View.VISIBLE else View.GONE)
         v.setTextViewTextSize(R.id.total, sp, if (narrow) 19f else 24f)

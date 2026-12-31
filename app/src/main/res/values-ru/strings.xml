@@ -108,7 +108,8 @@
     <string name="row_daily">Дневной лимит</string>
     <string name="of_limit">из %s</string>
     <string name="hour_limit_label">Лимит сессии</string>
-    <string name="returns_at">+%1$s вернётся в %2$s</string>
+    <string name="returns_at">Откроется в %2$s</string>
+    <string name="opens_tomorrow">Откроется завтра</string>
 
     <!-- Weekend -->
     <string name="break_title">Перерыв 5 минут</string>
@@ -132,7 +133,7 @@
     <string name="shorts_service_label">Tempus: лимит Shorts</string>
     <string name="shorts_service_desc">Определяет, когда на экране плеер YouTube Shorts (в приложении YouTube и в браузере), чтобы считать время и применять лимит. Другие приложения не читает.</string>
     <string name="shorts">YouTube Shorts</string>
-    <string name="shorts_state_on">Служба Shorts включена. Добавьте «YouTube Shorts» в группу, чтобы ограничить его.</string>
+    <string name="shorts_state_on">Служба Shorts включена.</string>
     <string name="shorts_state_off">Служба Shorts выключена: время в Shorts не считается, лимит не действует.</string>
     <string name="shorts_state_paused">Служба Shorts на паузе и включится сама.</string>
     <string name="shorts_no_group">«YouTube Shorts» пока нет ни в одной группе: выберите его в списке приложений группы.</string>
@@ -168,7 +169,7 @@
     <string name="setup_usage">Доступ к статистике использования</string>
     <string name="setup_overlay">Поверх других приложений</string>
     <string name="setup_notif">Уведомления</string>
-    <string name="setup_battery">Батарея без ограничений</string>
+    <string name="setup_battery">Экономия энергии: нет ограничений</string>
     <string name="setup_autostart">Автозапуск</string>
     <string name="setup_shorts">Лимит Shorts</string>
     <string name="setup_usage_why">Считает время в приложениях</string>

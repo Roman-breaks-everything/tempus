@@ -106,7 +106,8 @@
     <string name="row_daily">Daily limit</string>
     <string name="of_limit">of %s</string>
     <string name="hour_limit_label">Session limit</string>
-    <string name="returns_at">+%1$s back at %2$s</string>
+    <string name="returns_at">Opens at %2$s</string>
+    <string name="opens_tomorrow">Opens tomorrow</string>
 
     <!-- Weekend -->
     <string name="break_title">Take a 5-minute break</string>
@@ -130,7 +131,7 @@
     <string name="shorts_service_label">Tempus: Shorts limit</string>
     <string name="shorts_service_desc">Detects when the YouTube Shorts player is on screen (YouTube app and browser) to count time and apply the limit. Does not read other apps.</string>
     <string name="shorts">YouTube Shorts</string>
-    <string name="shorts_state_on">The Shorts service is on. Add “YouTube Shorts” to a group to limit it.</string>
+    <string name="shorts_state_on">The Shorts service is on.</string>
     <string name="shorts_state_off">The Shorts service is off: time in Shorts is not counted or limited.</string>
     <string name="shorts_state_paused">The Shorts service is paused and will turn back on by itself.</string>
     <string name="shorts_no_group">“YouTube Shorts” is not in any group yet: pick it in a group’s app list.</string>
@@ -166,7 +167,7 @@
     <string name="setup_usage">Access to app usage data</string>
     <string name="setup_overlay">Display over other apps</string>
     <string name="setup_notif">Notifications</string>
-    <string name="setup_battery">No battery restrictions</string>
+    <string name="setup_battery">Battery saver: no restrictions</string>
     <string name="setup_autostart">Autostart</string>
     <string name="setup_shorts">Shorts limit</string>
     <string name="setup_usage_why">Counts time in apps</string>

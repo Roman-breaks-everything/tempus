@@ -14,6 +14,8 @@ object Usage {
     /** Raw event pass: what's on screen now and intervals per package. */
     class Raw {
         var foreground: String? = null
+        /** Apps that are on screen next to the foreground one (split screen, floating window). */
+        val beside = ArrayList<String>()
         val byPkg = HashMap<String, MutableList<LongArray>>()
         val openTimes = HashMap<String, MutableList<Long>>()
     }
@@ -59,8 +61,11 @@ object Usage {
             before = if (cutoff > ds) scan(usm, ds, cutoff, pkgs) else Raw()
         }
 
-        /** Where the per-second pass starts: no later than cutoff and no later than 2 hours ago. */
-        fun scanFrom(now: Long): Long = if (cutoff > dayStart) minOf(now - 2 * HOUR, cutoff) else now - 2 * HOUR
+        /**
+         * Where the per-second pass starts: no later than cutoff and no later than 2 hours ago. Never after
+         * cutoff: the cache covers the day only up to it, and a later start would drop the time in between.
+         */
+        fun scanFrom(now: Long): Long = minOf(now - 2 * HOUR, cutoff)
     }
 
     /**
@@ -77,6 +82,10 @@ object Usage {
         var lastPkg: String? = null
         var started = false            // whether any app was opened since the pass started
         var firstOff = 0L              // first screen-off before any open
+        // Split screen and floating windows: an app stays resumed while another one is opened next to it. Such an
+        // app gets no pause when the other one comes up, so it is kept here (package -> since when) until its
+        // pause or stop arrives, and its time goes on.
+        val beside = HashMap<String, Long>()
         while (events.hasNextEvent()) {
             events.getNextEvent(e)
             val type = e.eventType
@@ -88,11 +97,17 @@ object Usage {
                 UsageEvents.Event.ACTIVITY_RESUMED -> {
                     started = true
                     if (fg != null && fg != pkg) {
-                        close(raw, pkgs, fg, fgStart, t)
+                        beside[fg] = fgStart
                         fg = null
                     }
                     fgClass = e.className
-                    if (fg == null) {
+                    val since = beside.remove(pkg)
+                    if (since != null) {
+                        // Back to an app that never left the screen: the same stay goes on.
+                        fg = pkg
+                        fgStart = since
+                        lastPkg = pkg
+                    } else if (fg == null) {
                         fg = pkg
                         fgStart = t
                         if (pkg != lastPkg && (pkgs == null || pkg in pkgs)) raw.openTimes.getOrPut(pkg) { ArrayList() }.add(t)
@@ -113,10 +128,15 @@ object Usage {
                         fg = null
                         fgClass = null
                     }
+                    beside.remove(pkg)?.let { close(raw, pkgs, pkg, it, t) }
                 }
+                // An app beside the foreground one is gone when it is stopped or destroyed (24), too.
+                UsageEvents.Event.ACTIVITY_STOPPED, 24 -> beside.remove(pkg)?.let { close(raw, pkgs, pkg, it, t) }
                 UsageEvents.Event.SCREEN_NON_INTERACTIVE, UsageEvents.Event.DEVICE_SHUTDOWN -> {
                     if (!started && firstOff == 0L) firstOff = t
                     if (fg != null) close(raw, pkgs, fg, fgStart, t)
+                    for ((p, s) in beside) close(raw, pkgs, p, s, t)
+                    beside.clear()
                     fg = null
                     fgClass = null
                     lastPkg = null
@@ -124,6 +144,10 @@ object Usage {
             }
         }
         if (fg != null) close(raw, pkgs, fg, fgStart, to)
+        for ((p, s) in beside) {
+            close(raw, pkgs, p, s, to)
+            raw.beside.add(p)
+        }
         raw.foreground = fg
         App.ctx?.let { Shorts.addTo(it, raw, from, to, pkgs) }
         return raw
@@ -147,7 +171,8 @@ object Usage {
         if (dailyLimit > 0) {
             r.dayRemaining = maxOf(0L, dailyLimit - used)
             if (r.dayRemaining < r.remaining) r.remaining = r.dayRemaining
-            if (r.dayRemaining < MIN) {
+            // The same threshold as for closing the app: while there is still time to open it, the day is not over.
+            if (r.dayRemaining < 5_000L) {
                 r.dayExhausted = true
                 r.availableAt = dayStart + DAY // tomorrow at midnight
             }

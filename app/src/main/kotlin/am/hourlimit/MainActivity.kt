@@ -171,9 +171,10 @@ private fun MainScreen(resumes: Int, wantedTab: Int, entries: Int, onTabShown: (
         Triple(R.string.tab_stats, Icons.Filled.DateRange, 1),
         Triple(R.string.settings, Icons.Filled.Settings, 2),
     )
-    // First run: the setup list instead of the app, until it is closed with "Done" or "Later".
+    // First run: the setup list instead of the app, until it is closed with "Done" or "Later". It is shown
+    // even when everything required is already on: the optional items are worth seeing once.
     val debugSetup = BuildConfig.DEBUG && Prefs.debugSetup(ctx)
-    var setup by remember { mutableStateOf(debugSetup || (!Prefs.setupSeen(ctx) && !Setup.coreOn(ctx))) }
+    var setup by remember { mutableStateOf(debugSetup || !Prefs.setupSeen(ctx)) }
     var demo by remember { mutableStateOf(debugSetup) }
     if (BuildConfig.DEBUG) LaunchedEffect(entries) { if (entries > 0) { demo = true; setup = true } }
     if (setup) {
@@ -280,7 +281,7 @@ private fun GroupsPage(resumes: Int, labels: Map<String, String>, onSetup: () ->
             title = { Text(stringResource(R.string.group_delete_title, g.name)) },
             text = { Text(stringResource(R.string.group_delete_body)) },
             confirmButton = {
-                TextButton(onClick = { Groups.save(ctx, Groups.load(ctx).filter { it.id != g.id }); reload(); deleting = null }) {
+                TextButton(onClick = { Groups.save(ctx, Groups.load(ctx).filter { it.id != g.id }); Prefs.clearGroup(ctx, g.id); reload(); deleting = null }) {
                     Text(stringResource(R.string.group_delete), color = MaterialTheme.colorScheme.error)
                 }
             },
@@ -366,6 +367,10 @@ private fun GroupCard(
                         modifier = Modifier.alpha(dim).padding(top = 0.dp))
                 }
                 if (g.dailyMinutes > 0) TimeRow(stringResource(R.string.row_daily), r.dayRemaining, g.dailyLimitMs, dim)
+                // Closed until tomorrow: the two rows above may still show some time, so say it in words.
+                if (r.dayExhausted) Text(stringResource(R.string.opens_tomorrow),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.alpha(dim))
             }
 
             if (expanded) {
@@ -768,6 +773,19 @@ private fun SettingsPage(resumes: Int) {
             val until = remember(now, resumes) { Shorts.pauseUntil(ctx) }
             val paused = until > now
             val inGroup = remember(now, resumes) { Groups.load(ctx).any { Shorts.PKG in it.packages } }
+            // Turning the service on asks first: what it is for and what it looks at.
+            var shortsAsk by remember { mutableStateOf(false) }
+            if (shortsAsk) AlertDialog(
+                onDismissRequest = { shortsAsk = false },
+                title = { Text(stringResource(R.string.setup_shorts)) },
+                text = { Text(stringResource(R.string.setup_shorts_body)) },
+                confirmButton = {
+                    TextButton(onClick = { shortsAsk = false; Shorts.setWanted(ctx, true); now = System.currentTimeMillis() }) {
+                        Text(stringResource(R.string.setup_shorts_agree))
+                    }
+                },
+                dismissButton = { TextButton(onClick = { shortsAsk = false }) { Text(stringResource(R.string.setup_shorts_no)) } },
+            )
             TempusCard {
                 Text(stringResource(when {
                     paused -> R.string.shorts_state_paused
@@ -780,7 +798,9 @@ private fun SettingsPage(resumes: Int) {
                     Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(stringResource(R.string.shorts_switch), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
                         Spacer(Modifier.width(8.dp))
-                        Switch(checked = enabled || paused, onCheckedChange = { Shorts.setWanted(ctx, it); now = System.currentTimeMillis() })
+                        Switch(checked = enabled || paused, onCheckedChange = {
+                            if (it) shortsAsk = true else { Shorts.setWanted(ctx, false); now = System.currentTimeMillis() }
+                        })
                     }
                     Text(stringResource(R.string.shorts_hint), style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))

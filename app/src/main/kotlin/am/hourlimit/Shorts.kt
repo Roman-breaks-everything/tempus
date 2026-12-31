@@ -101,7 +101,14 @@ object Shorts {
         }
         if (out.isEmpty()) return
         raw.byPkg.getOrPut(PKG) { ArrayList() }.addAll(out)
-        raw.openTimes.getOrPut(PKG) { ArrayList() }.addAll(out.map { it[0] })
+        // One visit comes in pieces: the picker covers the player for a moment, then the viewing goes on.
+        // A piece that starts within 30 s of the previous one is the same visit, not a new opening.
+        var prevEnd = 0L
+        raw.openTimes.getOrPut(PKG) { ArrayList() }.addAll(out.filter { iv ->
+            val fresh = iv[0] - prevEnd > 30_000
+            prevEnd = iv[1]
+            fresh
+        }.map { it[0] })
     }
 
     /** Leave the Shorts player without leaving the app. */
@@ -116,6 +123,7 @@ object Shorts {
     /** Ignore the Shorts player for a while (while it is being closed). */
     fun ignoreFor(ms: Long) {
         ignoreUntil = android.os.SystemClock.elapsedRealtime() + ms
+        service?.recheckIn(ms + 200)
     }
 
     fun ignored() = android.os.SystemClock.elapsedRealtime() < ignoreUntil

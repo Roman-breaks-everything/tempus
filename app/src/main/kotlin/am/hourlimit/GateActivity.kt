@@ -195,7 +195,8 @@ private fun PickerContent(ui: GateUi.Picker) {
     // null stands for "all remaining".
     val stops: List<Int?> = STOPS.filter { it <= ui.remaining / Usage.MIN }.map { it as Int? } + listOf<Int?>(null)
     // Start where the last choice was (or the nearest shorter stop); the very first time, at the shortest.
-    var chosen by remember { mutableStateOf(Prefs.lastPick(ctx)) }
+    // Saved across a rotation or a language change, so the choice made so far is not lost.
+    var chosen by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(Prefs.lastPick(ctx)) }
     val index = when (val c = chosen) {
         null -> stops.lastIndex
         else -> stops.indexOfLast { it != null && it <= c }.coerceAtLeast(0)

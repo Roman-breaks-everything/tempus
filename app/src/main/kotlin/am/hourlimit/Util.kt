@@ -70,6 +70,8 @@ object Fmt {
     /** "1 h 05 min" / "25 min". */
     fun dur(c: Context, ms: Long): String {
         val m = ms / 60_000
+        // Some seconds are not "0 min": there is still time.
+        if (ms in 1 until 60_000) return "<" + c.getString(R.string.dur_m, 1)
         return if (m >= 60) c.getString(R.string.dur_hm, (m / 60).toInt(), (m % 60).toInt())
         else c.getString(R.string.dur_m, m.toInt())
     }
@@ -139,11 +141,25 @@ object Prefs {
             minOf(p.getLong("hour_lock_$groupId", 0L), System.currentTimeMillis() + Usage.HOUR),
             p.getLong("spent_at_$groupId", 0L), p.getLong("spent_$groupId", 0L))
     }
+    /** The end of the lock exactly as stored, without the cap. */
+    fun storedLock(c: Context, groupId: String) = sp(c).getLong("hour_lock_$groupId", 0L)
     fun setBucket(c: Context, groupId: String, b: Usage.Bucket): Usage.Bucket {
         sp(c).edit().putLong("hour_lock_$groupId", b.lockUntil).putLong("spent_at_$groupId", b.baseAt)
             .putLong("spent_$groupId", b.spent).apply()
         return b
     }
+    /** A deleted group leaves nothing behind: a new group may get the same id and must start with a full limit. */
+    fun clearGroup(c: Context, groupId: String) = sp(c).edit().remove("hour_lock_$groupId").remove("spent_at_$groupId")
+        .remove("spent_$groupId").remove("break_$groupId").remove("warned_$groupId").remove("cfg_$groupId").apply()
+    /** The end of the lock or break the "closed" notification was already shown for: one notification per closing. */
+    fun warned(c: Context, groupId: String) = sp(c).getLong("warned_$groupId", 0L)
+    fun setWarned(c: Context, groupId: String, until: Long) = sp(c).edit().putLong("warned_$groupId", until).apply()
+    /** Groups that ran out: kept across restarts, so that "limit is back" still comes if the group reopened meanwhile. */
+    fun exhausted(c: Context): Set<String> = HashSet(sp(c).getStringSet("exhausted", emptySet()) ?: emptySet())
+    fun setExhausted(c: Context, ids: Set<String>) = sp(c).edit().putStringSet("exhausted", HashSet(ids)).apply()
+    /** What the spent time of a group was last counted under: its apps, weekend or not, on or off. */
+    fun groupSig(c: Context, groupId: String): String? = sp(c).getString("cfg_$groupId", null)
+    fun setGroupSig(c: Context, groupId: String, sig: String) = sp(c).edit().putString("cfg_$groupId", sig).apply()
     /** Debuggable builds only: show the setup screen on every launch, as if nothing was turned on yet. */
     fun debugSetup(c: Context) = sp(c).getBoolean("debug_setup", false)
     fun setDebugSetup(c: Context, v: Boolean) = sp(c).edit().putBoolean("debug_setup", v).apply()

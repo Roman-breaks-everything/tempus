@@ -58,6 +58,12 @@ class ShortsService : AccessibilityService() {
         evaluate()
     }
 
+    /** Look again after a pause: the player may still be there once a block screen or an ignore window is gone,
+     *  and no event tells about it while the picture doesn't change. */
+    fun recheckIn(ms: Long) {
+        handler.postDelayed({ evaluate() }, ms)
+    }
+
     private fun evaluate() {
         lastCheck = SystemClock.uptimeMillis()
         val found = try {

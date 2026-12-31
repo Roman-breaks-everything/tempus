@@ -24,6 +24,7 @@
 
     <application
         android:label="Tempus"
+        android:allowBackup="false"
         android:theme="@android:style/Theme.DeviceDefault.DayNight"
         android:icon="@mipmap/ic_launcher"
         android:localeConfig="@xml/locales_config">

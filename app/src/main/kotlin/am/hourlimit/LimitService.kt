@@ -106,8 +106,6 @@ class LimitService : Service() {
     private var gateLost = false              // the screen was up and got covered while it is still needed
     private var gateSeen = false              // the screen answered the last request to open it
     private var gateTries = 0                 // quick repeats of a request that got no answer
-    /** Group id -> the end of the lock the "limit reached" notification was already shown for. */
-    private val limitWarned = HashMap<String, Long>()
 
     // Session.
     private var sessionBudget = 0L            // ms chosen in the picker; 0 = no session
@@ -123,6 +121,9 @@ class LimitService : Service() {
     private var pickerPkg: String? = null
     private val exhaustedGroups = HashSet<String>()
     private var blockedUntil = 0L
+    private var shortsClosedAt = 0L // when the Shorts player was last closed by a limit
+    private var shortsCloseRepeated = false
+    private var blockedShorts = false // the block screen is over the app Shorts was closed in
     private var pickerShownAt = 0L
     private val excluded = ArrayList<LongArray>()
     private var homePkg: String? = null
@@ -187,6 +188,7 @@ class LimitService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        exhaustedGroups.addAll(Prefs.exhausted(this))
         instance = this
         FileLog.init(this)
         usm = getSystemService(USAGE_STATS_SERVICE) as UsageStatsManager
@@ -392,6 +394,8 @@ class LimitService : Service() {
         day.refresh(usm, now, all)
         val raw = Usage.scan(usm, day.scanFrom(now), now, all)
         var fg = raw.foreground
+        // Split screen: a limited app next to an unlimited one is still on screen, whichever was touched last.
+        if (fg == null || fg !in all) raw.beside.firstOrNull { it in all }?.let { fg = it }
         // Shorts is a pseudo-app inside YouTube or the browser: while its player is on screen, it is the foreground app.
         Shorts.tick(this, now)
         if (Shorts.PKG in all && Shorts.active(now)) fg = Shorts.PKG
@@ -406,6 +410,27 @@ class LimitService : Service() {
         val neverCame = !gateSeen && gateTries < 6 && now - gateRequestedAt > 350
         val reopenGate = fgReal && overlayKind != null && !gateShown && (now - gateRequestedAt > 2000 || gateLost || neverCame)
 
+        // A group's settings changed (its apps, weekend today, on or off): first save what was spent under the old
+        // ones, so that changing them neither gives time back nor takes it.
+        for (g in Groups.load(this)) {
+            val sig = if (!g.enabled || g.packages.isEmpty()) "off"
+            else (if (g.weekendOn(now)) "w|" else "d|") + g.packages.sorted().joinToString(",")
+            val old = Prefs.groupSig(this, g.id)
+            if (old == sig) continue
+            Prefs.setGroupSig(this, g.id, sig)
+            if (old == null) continue
+            val b = Usage.today(Prefs.bucket(this, g.id))
+            if (b.baseAt == 0L || b.lockUntil > now) continue
+            val from = maxOf(b.baseAt, b.lockUntil)
+            val oldPkgs = old.substringAfter('|', "").split(',').filter { it.isNotEmpty() }.toSet()
+            // Only time under limits counts: not a weekend, and not while the group was off.
+            val add = if (!old.startsWith("d|")) 0L
+            else Usage.clipped(Usage.scan(usm, from, now, oldPkgs), oldPkgs, from, now, ex).sumOf { it[1] - it[0] }
+            val before = if (b.lockUntil > b.baseAt) 0L else b.spent
+            Prefs.setBucket(this, g.id, Usage.Bucket(b.lockUntil, now, before + add))
+            FileLog.w("group ${g.id} settings changed, spent so far saved: ${Fmt.min(before + add)}")
+        }
+
         var fgGroup: Group? = null
         var r: Usage.Result? = null
         var fgWeekend: Weekend.State? = null
@@ -417,6 +442,9 @@ class LimitService : Service() {
             // A new day: the whole limit is back, and yesterday's lock is over.
             val fresh = Usage.today(b)
             if (fresh !== b) b = Prefs.setBucket(this, g.id, fresh)
+            // A lock stored further than an hour ahead (the clock was moved back): cut it once and keep the result,
+            // so that the time it shows doesn't move.
+            if (Prefs.storedLock(this, g.id) > now + Usage.HOUR + 5_000) b = Prefs.setBucket(this, g.id, Usage.Bucket(now + Usage.HOUR, b.baseAt, b.spent))
             if (b.baseAt == 0L) b = Prefs.setBucket(this, g.id, Usage.Bucket(0L, now, 0L))
             // The lock has ended: the whole limit is back, count anew from the end of the lock.
             else if (b.lockUntil <= now && b.lockUntil > b.baseAt) b = Prefs.setBucket(this, g.id, Usage.Bucket(b.lockUntil, b.lockUntil, 0L))
@@ -443,7 +471,7 @@ class LimitService : Service() {
             if (weekend) {
                 val ws = Weekend.state(this, g, raw, ex, now, day)
                 weekendStates[g.id] = ws
-                exhaustedGroups.remove(g.id)
+                if (exhaustedGroups.remove(g.id)) Prefs.setExhausted(this, exhaustedGroups)
                 if (fg != null && fg in g.packages) {
                     fgGroup = g
                     r = gr
@@ -452,8 +480,10 @@ class LimitService : Service() {
                 continue
             }
             // "Limit restored": when an exhausted group has at least a minute again.
-            if (gr.remaining < EMPTY) exhaustedGroups.add(g.id)
-            else if (gr.remaining >= Usage.MIN && exhaustedGroups.remove(g.id)) {
+            if (gr.remaining < EMPTY) {
+                if (exhaustedGroups.add(g.id)) Prefs.setExhausted(this, exhaustedGroups)
+            } else if (gr.remaining >= Usage.MIN && exhaustedGroups.remove(g.id)) {
+                Prefs.setExhausted(this, exhaustedGroups)
                 warn(getString(R.string.warn_again_title), getString(R.string.warn_again_body, g.name, Fmt.min(gr.remaining)))
             }
             if (fg != null && fg in g.packages) {
@@ -495,8 +525,15 @@ class LimitService : Service() {
             sentHomeFor = null
             // The block screen stays on the home screen until "Close" is tapped (at most BLOCK_HOLD),
             // but goes away at once if another app is opened.
-            val holdBlocked = overlayKind == "blocked" && now < blockedUntil && (fg == null || fg == homePackage())
+            val holdBlocked = overlayKind == "blocked" && now < blockedUntil && (fg == null || fg == homePackage() ||
+                (blockedShorts && (fg == ShortsService.YT || fg == ShortsService.VIVALDI)))
             if (!holdBlocked) hideOverlay()
+            // The system drops a request made while the launcher's app-opening animation plays. The user is
+            // already back on the home screen, so nobody would ask again: do it here.
+            else if (neverCame) {
+                FileLog.w("gate not visible ${now - gateRequestedAt} ms after opening, opening again (from home)")
+                openGate()
+            }
             return
         }
 
@@ -514,8 +551,8 @@ class LimitService : Service() {
             else getString(R.string.limit_body, fgGroup.name, again)
             if (fg != sentHomeFor) {
                 // One notification per lock: opening the closed app again shows the block screen, without the sound.
-                if (limitWarned[fgGroup.id] != r.availableAt) {
-                    limitWarned[fgGroup.id] = r.availableAt
+                if (Prefs.warned(this, fgGroup.id) != r.availableAt) {
+                    Prefs.setWarned(this, fgGroup.id, r.availableAt)
                     warn(title, if (r.dayExhausted) getString(R.string.warn_limit_day_body, fgGroup.name)
                     else getString(R.string.warn_limit_body, fgGroup.name, again))
                 }
@@ -523,10 +560,18 @@ class LimitService : Service() {
             }
             // Go home first, then show the block screen, so it ends up on top.
             sendHomeOnce(fg)
-            showBlocked(title, body, reopenGate)
+            showBlocked(title, body, reopenGate, fg == Shorts.PKG)
             return
         }
         if (sessionBudget == 0L) {
+            // Shorts was closed a moment ago and its player is still there: "Back" only closed something on top
+            // of it (the comments). Close once more instead of asking how long to open it for.
+            if (fg == Shorts.PKG && !shortsCloseRepeated && now - shortsClosedAt < 20_000) {
+                shortsCloseRepeated = true
+                FileLog.w("shorts still open after closing, closing again")
+                Shorts.close()
+                return
+            }
             pickerPkg = fg
             showPicker(label, fgGroup.name, r.remaining, reopenGate)
             if (overlayKind == "picker") sessionGroupPending = fgGroup.id
@@ -540,7 +585,7 @@ class LimitService : Service() {
             warn(getString(R.string.session_title), over)
             if (fg != sentHomeFor) Stats.add(this, fg, Stats.BLOCK)
             sendHomeOnce(fg)
-            showBlocked(getString(R.string.session_title), over, reopenGate)
+            showBlocked(getString(R.string.session_title), over, reopenGate, fg == Shorts.PKG)
             return
         }
         hideOverlay()
@@ -568,11 +613,15 @@ class LimitService : Service() {
         val again = Fmt.time(ws.breakEnd)
         val title = getString(R.string.break_title)
         if (fg != sentHomeFor) {
-            warn(title, getString(R.string.warn_limit_body, g.name, again))
+            // One notification per break, as with a lock.
+            if (Prefs.warned(this, g.id) != ws.breakEnd) {
+                Prefs.setWarned(this, g.id, ws.breakEnd)
+                warn(title, getString(R.string.warn_limit_body, g.name, again))
+            }
             Stats.add(this, fg, Stats.BLOCK)
         }
         sendHomeOnce(fg)
-        showBlocked(title, getString(R.string.limit_body, g.name, again), reopenGate)
+        showBlocked(title, getString(R.string.limit_body, g.name, again), reopenGate, fg == Shorts.PKG)
     }
 
     private fun homePackage(): String {
@@ -605,7 +654,11 @@ class LimitService : Service() {
         if (pkg == sentHomeFor) return
         sentHomeFor = pkg
         // Shorts: leave only the Shorts player, the app stays open.
-        if (pkg == Shorts.PKG && Shorts.close()) return
+        if (pkg == Shorts.PKG && Shorts.close()) {
+            shortsClosedAt = System.currentTimeMillis()
+            shortsCloseRepeated = false
+            return
+        }
         goHome()
     }
 
@@ -634,10 +687,11 @@ class LimitService : Service() {
         Gate.ui.value = GateUi.Picker(label, groupName, remaining)
         overlayKind = "picker"
         pickerShownAt = System.currentTimeMillis()
-        openGate()
+        openGate(fresh = true)
     }
 
-    private fun showBlocked(head: String, body: String, reopen: Boolean) {
+    /** [shorts]: the screen is for Shorts, so the app under it is YouTube or the browser, not the home screen. */
+    private fun showBlocked(head: String, body: String, reopen: Boolean, shorts: Boolean) {
         if (overlayKind == "blocked") {
             Gate.ui.value = GateUi.Blocked(head, body)
             if (reopen) {
@@ -648,15 +702,17 @@ class LimitService : Service() {
         }
         hideOverlay()
         blockedUntil = System.currentTimeMillis() + BLOCK_HOLD
+        blockedShorts = shorts
         Gate.ui.value = GateUi.Blocked(head, body)
         overlayKind = "blocked"
-        openGate()
+        openGate(fresh = true)
     }
 
-    private fun openGate() {
+    /** [fresh]: a new screen, not a repeat of a request that got no answer: the count of repeats starts over. */
+    private fun openGate(fresh: Boolean = false) {
         gateRequestedAt = System.currentTimeMillis()
         gateLost = false
-        gateTries = if (gateSeen) 0 else gateTries + 1
+        gateTries = if (fresh || gateSeen) 0 else gateTries + 1
         gateSeen = false
         // Look again soon: if the screen doesn't come up, the request is repeated without waiting for the next check.
         handler.removeCallbacks(tick)
@@ -737,6 +793,7 @@ class LimitService : Service() {
             gateShown = false
         }
         Shorts.covered = false
+        Shorts.service?.recheckIn(300)
     }
 
     private fun hideOverlay() {
@@ -818,7 +875,7 @@ class LimitService : Service() {
             val hr = results.getValue(head.id)
             statusHead = shortLine(head, hr)
             statusBar = weekendStates[head.id]?.let { ws -> if (ws.onBreak) 0 else (ws.left * 100 / Weekend.PLAY).toInt() }
-                ?: if (hr.remaining < EMPTY) 0 else (hr.hourRemaining * 100 / maxOf(1L, head.limitMs)).toInt().coerceIn(0, 100)
+                ?: if (hr.remaining < EMPTY) 0 else (hr.remaining * 100 / maxOf(1L, head.limitMs)).toInt().coerceIn(0, 100)
             all.append(main)
             for (g in groups) if (g.id != head.id) all.append('\n').append(groupLine(g, results.getValue(g.id)))
         }
@@ -859,7 +916,7 @@ class LimitService : Service() {
             Notification.Builder(this, CH_WARN)
                 .setSmallIcon(R.drawable.ic_stat)
                 .setContentTitle(eventTitle)
-                .setContentText(eventText)
+                .setContentText(eventText.replace('\n', ' '))
                 .setStyle(Notification.BigTextStyle().bigText(eventText + if (statusAll.isEmpty()) "" else "\n\n" + statusAll))
                 .setContentIntent(openApp())
                 .setOngoing(true)
@@ -889,8 +946,10 @@ class LimitService : Service() {
     /** Event: show it in the shared notification for a minute, with sound and a heads-up banner. */
     private fun warn(title: String, text: String) {
         FileLog.w("warn: $title / $text")
+        // Two groups can report the same thing at once (both reopen at midnight): keep both lines, not the last one.
+        val same = System.currentTimeMillis() < eventUntil && title == eventTitle
+        eventText = if (same && text !in eventText.split('\n')) eventText + "\n" + text else if (same) eventText else text
         eventTitle = title
-        eventText = text
         eventUntil = System.currentTimeMillis() + EVENT_SHOW
         eventAlerted = false
         postStatus()
