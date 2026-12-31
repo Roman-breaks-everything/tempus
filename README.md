@@ -1,10 +1,12 @@
 # Tempus: screen time limiter and app blocker for Android
 
-Put apps into groups and set a time limit for each group. Tempus asks how long to open an app for, closes it when the time is up, and blocks the whole group when the limit runs out. YouTube Shorts can be limited separately from the rest of YouTube.
+You open an app for a minute and look up an hour later. With Tempus you choose how many minutes you want first, and it closes the app when they are up.
 
-**[Download the APK](https://github.com/Roman-breaks-everything/tempus-screen-time/releases/latest)** · Android 10 or newer · English and Russian UI
+- Set limits for groups of apps. When a group's session limit is used up, all its apps stay closed for an hour.
+- Limit YouTube Shorts and keep the rest of YouTube (YouTube app and Vivaldi browser).
+- If a permission Tempus needs is turned off, it tells you.
 
-No internet permission: nothing leaves the phone. Built on and for Xiaomi HyperOS.
+**[Download the APK](https://github.com/Roman-breaks-everything/tempus-screen-time/releases/latest)** · Android 10 or newer · free, open source, no internet permission · built on and for Xiaomi HyperOS
 
 <p>
   <img src="screenshots/groups.png" width="200">
