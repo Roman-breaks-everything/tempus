@@ -1,10 +1,11 @@
-# Tempus: screen time limiter and app blocker for Android
+# Tempus: stop doomscrolling on Android
 
-You open an app for a minute and look up an hour later. With Tempus you choose how many minutes you want first, and it closes the app when they are up.
+Tempus is a free, open source app to stop doomscrolling: an app blocker and screen time limiter for Instagram, TikTok, Reddit and any other app you choose. The feed has no end, so Tempus gives it one.
 
-- Set limits for groups of apps. When a group's session limit is used up, all its apps stay closed for an hour.
-- Limit YouTube Shorts and keep the rest of YouTube (YouTube app and Vivaldi browser).
-- If a permission Tempus needs is turned off, it tells you.
+- You decide before you scroll: Tempus asks how many minutes you want. Or tap “Don't open”.
+- When the minutes are up, it closes the app.
+- No jumping to the next feed: apps share one limit as a group. When it runs out, the whole group is closed for an hour.
+- Limit only YouTube Shorts and keep the rest of YouTube.
 
 **[Download the APK](https://github.com/Roman-breaks-everything/tempus-screen-time/releases/latest)** · Android 10 or newer · free, open source, no internet permission · built on and for Xiaomi HyperOS
 
