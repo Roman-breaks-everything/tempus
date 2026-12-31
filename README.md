@@ -10,21 +10,15 @@ Tempus is a free, open source app to stop doomscrolling: an app blocker and scre
 **[Download the APK](https://github.com/Roman-breaks-everything/tempus-screen-time/releases/latest)** · Android 10 or newer · free, open source, no internet permission · built on and for Xiaomi HyperOS
 
 <p>
-  <img src="screenshots/groups.png" alt="Tempus app groups with the session time left for social media and YouTube Shorts" width="200">
-  <img src="screenshots/group_settings.png" alt="Group settings: session limit, daily limit, weekend days and the apps in the group" width="200">
-  <img src="screenshots/stats.png" alt="Screen time stats by day, by hour and by app" width="200">
-  <img src="screenshots/settings.png" alt="Tempus settings with the status of each permission" width="200">
-  <img src="screenshots/setup.png" alt="First setup: the list of permissions Tempus needs" width="200">
-</p>
-<p>
   <img src="screenshots/picker.png" alt="Tempus asks how long to open Reddit for" width="260">
   <img src="screenshots/blocked.png" alt="Limit reached: the group of apps is closed until the time shown" width="260">
   <img src="screenshots/break.png" alt="Weekend mode: take a 5-minute break" width="260">
 </p>
 <p>
-  <img src="screenshots/widget.png" alt="Home screen widget: screen time today and the time left in each group" width="160">
-  <img src="screenshots/widget_dark.png" alt="The same screen time widget in the dark theme" width="160">
-  <img src="screenshots/lock.png" alt="Time left in each group on the lock screen" width="260">
+  <img src="screenshots/groups.png" alt="Tempus app groups with the session time left for social media and YouTube Shorts" width="200">
+  <img src="screenshots/group_settings.png" alt="Group settings: session limit, daily limit, weekend days and the apps in the group" width="200">
+  <img src="screenshots/stats.png" alt="Screen time stats by day, by hour and by app" width="200">
+  <img src="screenshots/lock.png" alt="Time left in each group on the lock screen" width="200">
 </p>
 
 ## How the app time limit works
@@ -47,6 +41,12 @@ A group can also have a **daily limit**: when it is reached, the group stays clo
 - **Setup list** on first run and in settings: which system settings Tempus needs, what each one is for and whether it is on. If one is turned off later, Tempus says so in the app, in a notification and on the widgets.
 - **Stats** by day, by hour and by app: time, times opened, blocks and how often you chose “Don't open”.
 - **Home screen widgets:** screen time today with the time left in each group, and a small widget for a single number.
+
+  <p>
+    <img src="screenshots/widget.png" alt="Home screen widget: screen time today and the time left in each group" width="160">
+    <img src="screenshots/widget_dark.png" alt="The same screen time widget in the dark theme" width="160">
+  </p>
+
 - **Lock screen:** optionally shows the time left, in one of three layouts.
 - **Appearance:** light, dark or system. **Language:** English, Russian or system.
 
@@ -57,6 +57,11 @@ Download the APK from the [latest release](https://github.com/Roman-breaks-every
 ## Setup
 
 On first run Tempus lists the system settings it needs and opens the right screen for each. The names below are the ones HyperOS shows.
+
+<p>
+  <img src="screenshots/setup.png" alt="First setup: the list of permissions Tempus needs" width="200">
+  <img src="screenshots/settings.png" alt="Tempus settings with the status of each permission" width="200">
+</p>
 
 Required:
 
