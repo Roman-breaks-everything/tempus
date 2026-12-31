@@ -78,3 +78,7 @@ Needs JDK 17 or newer and the Android SDK. Add `-Pdebuggable` for a debuggable b
 ## Credits
 
 Icon: “Hourglass” (Lorc) and “Death Skull” (sbed), [game-icons.net](https://game-icons.net), CC BY 3.0.
+
+## License
+
+[GPL-3.0](LICENSE). The icon art stays under CC BY 3.0, and the Inter font under the SIL Open Font License 1.1.
