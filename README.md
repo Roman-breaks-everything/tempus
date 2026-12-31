@@ -1,8 +1,30 @@
-# Tempus
+# Tempus: screen time limiter and app blocker for Android
 
-A screen-time limiter for Android, built on and for Xiaomi HyperOS. English and Russian UI. No internet permission: nothing leaves the phone.
+Put apps into groups and set a time limit for each group. Tempus asks how long to open an app for, closes it when the time is up, and blocks the whole group when the limit runs out. YouTube Shorts can be limited separately from the rest of YouTube.
 
-## How the limit works
+**[Download the APK](https://github.com/Roman-breaks-everything/tempus/releases/latest)** · Android 10 or newer · English and Russian UI
+
+No internet permission: nothing leaves the phone. Built on and for Xiaomi HyperOS.
+
+<p>
+  <img src="screenshots/groups.png" width="200">
+  <img src="screenshots/group_settings.png" width="200">
+  <img src="screenshots/stats.png" width="200">
+  <img src="screenshots/settings.png" width="200">
+  <img src="screenshots/setup.png" width="200">
+</p>
+<p>
+  <img src="screenshots/picker.png" width="260">
+  <img src="screenshots/blocked.png" width="260">
+  <img src="screenshots/break.png" width="260">
+</p>
+<p>
+  <img src="screenshots/widget.png" width="160">
+  <img src="screenshots/widget_dark.png" width="160">
+  <img src="screenshots/lock.png" width="260">
+</p>
+
+## How the app time limit works
 
 Apps are put into groups. Each group has a **session limit** of 1 to 60 minutes.
 
@@ -24,24 +46,6 @@ A group can also have a **daily limit**: when it is reached, the group stays clo
 - **Home screen widgets:** screen time today with the time left in each group, and a small widget for a single number.
 - **Lock screen:** optionally shows the time left, in one of three layouts.
 - **Appearance:** light, dark or system. **Language:** English, Russian or system.
-
-<p>
-  <img src="screenshots/groups.png" width="200">
-  <img src="screenshots/group_settings.png" width="200">
-  <img src="screenshots/stats.png" width="200">
-  <img src="screenshots/settings.png" width="200">
-  <img src="screenshots/setup.png" width="200">
-</p>
-<p>
-  <img src="screenshots/picker.png" width="260">
-  <img src="screenshots/blocked.png" width="260">
-  <img src="screenshots/break.png" width="260">
-</p>
-<p>
-  <img src="screenshots/widget.png" width="160">
-  <img src="screenshots/widget_dark.png" width="160">
-  <img src="screenshots/lock.png" width="260">
-</p>
 
 ## Install
 
