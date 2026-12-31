@@ -2,7 +2,7 @@
 
 Put apps into groups and set a time limit for each group. Tempus asks how long to open an app for, closes it when the time is up, and blocks the whole group when the limit runs out. YouTube Shorts can be limited separately from the rest of YouTube.
 
-**[Download the APK](https://github.com/Roman-breaks-everything/tempus/releases/latest)** · Android 10 or newer · English and Russian UI
+**[Download the APK](https://github.com/Roman-breaks-everything/tempus-screen-time/releases/latest)** · Android 10 or newer · English and Russian UI
 
 No internet permission: nothing leaves the phone. Built on and for Xiaomi HyperOS.
 
@@ -49,7 +49,7 @@ A group can also have a **daily limit**: when it is reached, the group stays clo
 
 ## Install
 
-Download the APK from the [latest release](https://github.com/Roman-breaks-everything/tempus/releases/latest). Android 10 or newer.
+Download the APK from the [latest release](https://github.com/Roman-breaks-everything/tempus-screen-time/releases/latest). Android 10 or newer.
 
 ## Setup
 
