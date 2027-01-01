@@ -49,6 +49,7 @@ A group can also have a **daily limit**: when it is reached, the group stays clo
 
 - **Lock screen:** optionally shows the time left, in one of three layouts.
 - **Appearance:** light, dark or system. **Language:** English, Russian or system.
+- **Time left for other apps:** a panel or a launcher can read the state of your groups and show it. [Subter](https://github.com/Roman-breaks-everything/Subter) does. [Format](#group-state-for-other-apps)
 
 ## Install
 
@@ -74,6 +75,27 @@ Optional:
 - **Autostart:** so that Tempus comes back after a reboot. Tempus cannot read this setting, so the list asks you to check it yourself.
 - **Battery saver → No restrictions:** not needed in normal use. In five and a half days on HyperOS 4 with the default “Battery saver (recommended)”, the system never froze Tempus. The item is there as a fix if Tempus ever stops working.
 - **Accessibility service “Tempus: Shorts limit”:** only for the Shorts limit. It checks one thing: whether the Shorts player is on screen.
+
+## Group state for other apps
+
+Tempus gives the state of the groups to other apps, read only. Any app on the phone can read it: the names of the groups and the time left, nothing else. Nothing can be changed through it.
+
+Query `content://am.hourlimit.state/groups` (the reading app needs `<queries>` for the package `am.hourlimit`). One row per group, in the order of the Groups tab:
+
+| Column | Type | Meaning |
+|---|---|---|
+| `id` | string | permanent id of the group |
+| `name` | string | the name you gave it |
+| `state` | string | `open`, `locked` (session limit used up, closed for up to an hour), `day_done` (daily limit reached), `weekend` (weekend mode, no limits), `break` (weekend break), `off` (switched off) |
+| `session_left_ms`, `session_limit_ms` | long | time left of the session limit and the limit itself; in weekend mode, the time until the break and 30 minutes |
+| `day_left_ms`, `day_limit_ms` | long or NULL | the same for the daily limit; NULL when there is none |
+| `opens_at` | long or NULL | when the group opens again, as `System.currentTimeMillis()`; NULL when it is open |
+| `counting` | int | 1 while the time left is going down right now |
+| `as_of` | long | the moment the row was computed, as `System.currentTimeMillis()` |
+
+- The time a group can really be open for is the smaller of `session_left_ms` and `day_left_ms`. While `counting` is 1, both go down by `now - as_of`.
+- Tempus calls `notifyChange` on the address when a group changes its state, starts or stops counting, or is edited. It does not do so every second.
+- When Tempus cannot work (a required setting is off), the cursor is empty and its extras hold `working = false`.
 
 ## Build
 

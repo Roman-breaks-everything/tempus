@@ -98,6 +98,11 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
+        <!-- Read-only state of the groups for other apps (a panel or a launcher may show the time left). -->
+        <provider
+            android:name=".StateProvider"
+            android:authorities="am.hourlimit.state"
+            android:exported="true" />
         <service
             android:name=".ShortsService"
             android:exported="true"

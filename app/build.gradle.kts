@@ -13,8 +13,8 @@ android {
         applicationId = "am.hourlimit"
         minSdk = 29
         targetSdk = 36
-        versionCode = 40
-        versionName = "5.14"
+        versionCode = 41
+        versionName = "5.15"
     }
 
     // Same key as previous versions, otherwise an update over the installed app fails.

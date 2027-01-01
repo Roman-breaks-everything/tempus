@@ -89,6 +89,7 @@ object Groups {
             })
         }
         sp(c).edit().putString(KEY, a.toString()).commit()
+        StateProvider.changed(c)
     }
 
     /** Update one group. */

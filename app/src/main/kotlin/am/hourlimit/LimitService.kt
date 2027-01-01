@@ -61,6 +61,8 @@ class LimitService : Service() {
         val CHOICES = intArrayOf(1, 2, 5, 10, 15, 30)
 
         @Volatile var instance: LimitService? = null
+        /** The group whose app is on the screen now, for StateProvider. */
+        @Volatile var countingGroup: String? = null
 
         fun start(c: Context, why: String = "activity") {
             c.startForegroundService(Intent(c, LimitService::class.java).putExtra("why", why))
@@ -257,7 +259,8 @@ class LimitService : Service() {
         keepAlive?.let { try { wm.removeView(it) } catch (_: Throwable) {} }
         keepAlive = null
         FileLog.w("service destroyed")
-        if (instance === this) instance = null
+        if (instance === this) { instance = null; countingGroup = null }
+        StateProvider.changed(this)
         super.onDestroy()
     }
 
@@ -686,6 +689,7 @@ class LimitService : Service() {
         hideOverlay()
         Gate.ui.value = GateUi.Picker(label, groupName, remaining)
         overlayKind = "picker"
+        countingGroup = null
         pickerShownAt = System.currentTimeMillis()
         openGate(fresh = true)
     }
@@ -705,6 +709,7 @@ class LimitService : Service() {
         blockedShorts = shorts
         Gate.ui.value = GateUi.Blocked(head, body)
         overlayKind = "blocked"
+        countingGroup = null
         openGate(fresh = true)
     }
 
@@ -850,7 +855,21 @@ class LimitService : Service() {
         return g.name + " " + v
     }
 
+    private var lastState = ""
+
     private fun updateStatus(groups: List<Group>, results: Map<String, Usage.Result>, fgGroup: Group?) {
+        // Readers of StateProvider count the seconds themselves; they are told only when a group changes what it does.
+        // Under the window that asks for how long, or says the time is up, the app is paused and nothing is spent.
+        countingGroup = if (overlayKind == null) fgGroup?.id else null
+        val state = if (Setup.broken(setupProblems)) "broken" else groups.joinToString("|") { g ->
+            val r = results[g.id]
+            "${g.id},${StateProvider.stateOf(r, weekendStates[g.id])},${r != null && r.hourRemaining >= g.limitMs}"
+        } + "|" + countingGroup
+        if (state != lastState) {
+            lastState = state
+            FileLog.w("state for readers: $state")
+            StateProvider.changed(this)
+        }
         val main: String
         val all = StringBuilder()
         statusShort = ""
