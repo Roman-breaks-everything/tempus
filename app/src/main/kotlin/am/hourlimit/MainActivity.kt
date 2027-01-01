@@ -764,6 +764,23 @@ private fun SettingsPage(resumes: Int) {
             }
         }
         item {
+            // The line in the shade is the notification of the service: only the system can hide it, by its category.
+            Section(stringResource(R.string.shade))
+            TempusCard {
+                Text(stringResource(R.string.shade_hint, stringResource(R.string.channel_status)), style = MaterialTheme.typography.bodyMedium)
+                TextButton(onClick = {
+                    try {
+                        ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                            .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, ctx.packageName)
+                            .putExtra(android.provider.Settings.EXTRA_CHANNEL_ID, LimitService.CH_STATUS))
+                    } catch (_: Throwable) {
+                        ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                            .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, ctx.packageName))
+                    }
+                }) { Text(stringResource(R.string.shade_open)) }
+            }
+        }
+        item {
             Section(stringResource(R.string.shorts))
             // Refresh once a second: the pause button shows a countdown and the service state can change outside the app.
             var now by remember { mutableStateOf(System.currentTimeMillis()) }

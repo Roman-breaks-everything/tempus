@@ -39,13 +39,14 @@ object Gate {
 class LimitService : Service() {
     companion object {
         const val TAG = "HourLimit"
-        private const val CH_STATUS = "status"
+        const val CH_STATUS = "status"
         private const val CH_WARN = "warn"
         private const val CH_LOCK = "lock"
         private const val NOTIF_STATUS = 1
         private const val NOTIF_WARN = 2
         private const val NOTIF_GUARD = 3
         private const val NOTIF_SETUP = 4
+        private const val NOTIF_LOCK = 5
         /** How often the settings Tempus depends on are re-read. */
         private const val SETUP_CHECK = 3_000L
         private const val FREEZE_GAP = 15_000L
@@ -168,6 +169,8 @@ class LimitService : Service() {
 
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
+            // The lock screen line is put up as the screen goes dark and taken away once the phone is unlocked.
+            try { syncLock() } catch (t: Throwable) { FileLog.e("lock line failed", t) }
             if (i.action == Intent.ACTION_SCREEN_ON || i.action == Intent.ACTION_USER_PRESENT) {
                 if (paused) {
                     // How late Tempus woke after the screen came on, and what was used while it wasn't looking.
@@ -203,7 +206,10 @@ class LimitService : Service() {
         lastTick = System.currentTimeMillis()
         syncKeepAlive()
         excluded.addAll(readExcluded(this))
-        registerReceiver(screenReceiver, IntentFilter(Intent.ACTION_SCREEN_ON).apply { addAction(Intent.ACTION_USER_PRESENT) })
+        registerReceiver(screenReceiver, IntentFilter(Intent.ACTION_SCREEN_ON).apply {
+            addAction(Intent.ACTION_USER_PRESENT)
+            addAction(Intent.ACTION_SCREEN_OFF)
+        })
         FileLog.w("service created, excluded intervals: ${excluded.size}")
         Diag.exits(this)
         Diag.down(this, usm, lastTick)
@@ -911,8 +917,10 @@ class LimitService : Service() {
         postStatus()
     }
 
-    // One notification for everything: normally a quiet status line; for a minute after an event ("1 minute left",
+    // The notification of the service: normally a quiet status line; for a minute after an event ("1 minute left",
     // "Limit reached"...) the same notification moves to the loud channel, pops up and shows the event.
+    // Its category can be switched off in the system settings to keep the shade clear; then an event gets a notification
+    // of its own. The line for the lock screen is a third one, there only while the phone is locked.
     private var statusMain = ""
     private var statusAll = ""
     private var statusShort = ""   // all groups in one line
@@ -926,39 +934,80 @@ class LimitService : Service() {
     private fun postStatus() {
         val now = System.currentTimeMillis()
         val event = now < eventUntil
-        val key = if (event) "E|$eventTitle|$eventText|$statusAll|$eventAlerted" else "S|$statusMain|$statusAll|${Prefs.lockMode(this)}"
+        syncLock()
+        // The status category is off: the service's notification is hidden, so the event can't borrow it.
+        val apart = nm.getNotificationChannel(CH_STATUS)?.importance == NotificationManager.IMPORTANCE_NONE
+        val key = (if (event) "E|$eventTitle|$eventText|$statusAll|$eventAlerted" else "S|$statusMain|$statusAll|${Prefs.lockMode(this)}") + "|$apart"
         if (key == lastStatus) return
         lastStatus = key
-        val n = if (event) {
+        if (event) {
             val alert = !eventAlerted
             eventAlerted = true
-            Notification.Builder(this, CH_WARN)
+            val n = Notification.Builder(this, CH_WARN)
                 .setSmallIcon(R.drawable.ic_stat)
                 .setContentTitle(eventTitle)
                 .setContentText(eventText.replace('\n', ' '))
                 .setStyle(Notification.BigTextStyle().bigText(eventText + if (statusAll.isEmpty()) "" else "\n\n" + statusAll))
                 .setContentIntent(openApp())
-                .setOngoing(true)
+                .setOngoing(!apart)
                 .setOnlyAlertOnce(!alert)
-                .build()
-        } else statusNotif("Tempus", statusMain, statusAll)
-        nm.notify(NOTIF_STATUS, n)
+            if (apart) {
+                nm.notify(NOTIF_WARN, n.setTimeoutAfter(maxOf(1_000L, eventUntil - now)).build())
+                nm.notify(NOTIF_STATUS, statusNotif("Tempus", statusMain, statusAll))
+            } else {
+                nm.cancel(NOTIF_WARN)
+                nm.notify(NOTIF_STATUS, n.build())
+            }
+        } else {
+            nm.cancel(NOTIF_WARN)
+            nm.notify(NOTIF_STATUS, statusNotif("Tempus", statusMain, statusAll))
+        }
+    }
+
+    private var lockShown = ""
+
+    /** The line on the lock screen: a notification of its own, shown from the moment the screen goes dark until the phone is unlocked. */
+    private fun syncLock() {
+        val mode = Prefs.lockMode(this)
+        val locked = !getSystemService(PowerManager::class.java).isInteractive ||
+            getSystemService(android.app.KeyguardManager::class.java).isKeyguardLocked
+        if (mode == 0 || !locked || statusMain.isEmpty()) {
+            if (lockShown.isNotEmpty()) {
+                lockShown = ""
+                nm.cancel(NOTIF_LOCK)
+                FileLog.w("lock line off")
+            }
+            return
+        }
+        val key = "$mode|$statusMain|$statusShort|$statusHead|$statusBar|$statusAll"
+        if (key == lockShown) return
+        if (lockShown.isEmpty()) FileLog.w("lock line on")
+        lockShown = key
+        val b = Notification.Builder(this, CH_LOCK)
+            .setSmallIcon(R.drawable.ic_stat)
+            .setContentTitle("Tempus")
+            .setContentText(if (mode == 2 && statusShort.isNotEmpty()) statusShort else statusMain)
+            .setStyle(Notification.BigTextStyle().bigText(statusAll.ifEmpty { statusMain }))
+            .setContentIntent(openApp())
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setVisibility(Notification.VISIBILITY_PUBLIC)
+        // A collapsed notification with a bar shows only its title, so the time goes there.
+        if (mode == 3 && statusBar >= 0) b.setProgress(100, statusBar, false).setContentTitle(statusHead)
+        nm.notify(NOTIF_LOCK, b.build())
     }
 
     private fun statusNotif(title: String, text: String, big: String): Notification {
-        // Lock screen output is a setting: off keeps the quiet channel, on moves the status to the lock screen channel.
-        val mode = Prefs.lockMode(this)
-        val b = Notification.Builder(this, if (mode == 0) CH_STATUS else CH_LOCK)
+        val b = Notification.Builder(this, CH_STATUS)
             .setSmallIcon(R.drawable.ic_stat)
             .setContentTitle(title)
-            .setContentText(if (mode == 2 && statusShort.isNotEmpty()) statusShort else text)
+            .setContentText(text)
             .setStyle(Notification.BigTextStyle().bigText(big.ifEmpty { text }))
             .setContentIntent(openApp())
             .setOngoing(true)
             .setOnlyAlertOnce(true)
-        if (mode != 0) b.setVisibility(Notification.VISIBILITY_PUBLIC)
-        // A collapsed notification with a bar shows only its title, so the time goes there.
-        if (mode == 3 && statusBar >= 0) b.setProgress(100, statusBar, false).setContentTitle(statusHead)
+        // The lock screen has a line of its own; this one would be a second copy there.
+        if (Prefs.lockMode(this) != 0) b.setVisibility(Notification.VISIBILITY_SECRET)
         return b.build()
     }
 

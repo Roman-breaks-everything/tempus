@@ -47,7 +47,8 @@ A group can also have a **daily limit**: when it is reached, the group stays clo
     <img src="screenshots/widget_dark.png" alt="The same screen time widget in the dark theme" width="160">
   </p>
 
-- **Lock screen:** optionally shows the time left, in one of three layouts.
+- **Lock screen:** optionally shows the time left, in one of three layouts. The line is there only while the phone is locked.
+- **A clear notification shade:** the line with the time left can be hidden from the shade (Settings → Notification shade). Limit alerts and the lock screen line stay.
 - **Appearance:** light, dark or system. **Language:** English, Russian or system.
 - **Time left for other apps:** a panel or a launcher can read the state of your groups and show it. [Subter](https://github.com/Roman-breaks-everything/Subter) does. [Format](#group-state-for-other-apps)
 

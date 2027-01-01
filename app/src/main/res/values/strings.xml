@@ -23,7 +23,7 @@
     <string name="status_closed_plain">%1$s: limit reached</string>
     <string name="status_none">No active limits</string>
     <string name="status_starting">Starting…</string>
-    <string name="channel_status">Time left</string>
+    <string name="channel_status">Time left in the notification shade</string>
     <string name="channel_warn">Limit alerts</string>
 
     <!-- Alerts -->
@@ -149,7 +149,10 @@
     <string name="widget_tomorrow">tomorrow</string>
     <string name="widget_day_left">%1$s left today</string>
     <string name="widget_day_done">Daily limit reached</string>
-    <string name="channel_lock">Time left (lock screen)</string>
+    <string name="channel_lock">Time left on the lock screen</string>
+    <string name="shade">Notification shade</string>
+    <string name="shade_hint">Tempus keeps a line with the time left in the notification shade. To hide it, turn off the category “%1$s” in the system settings. Limit alerts and the line on the lock screen stay.</string>
+    <string name="shade_open">Open the category</string>
     <string name="lock">Lock screen</string>
     <string name="lock_off">Don’t show</string>
     <string name="lock_current">Current group</string>

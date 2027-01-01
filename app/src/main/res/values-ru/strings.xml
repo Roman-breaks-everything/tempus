@@ -25,7 +25,7 @@
     <string name="status_closed_plain">%1$s: лимит исчерпан</string>
     <string name="status_none">Нет активных лимитов</string>
     <string name="status_starting">Запуск…</string>
-    <string name="channel_status">Оставшееся время</string>
+    <string name="channel_status">Оставшееся время в шторке уведомлений</string>
     <string name="channel_warn">Уведомления о лимитах</string>
 
     <!-- Alerts -->
@@ -151,7 +151,10 @@
     <string name="widget_tomorrow">завтра</string>
     <string name="widget_day_left">на сегодня осталось %1$s</string>
     <string name="widget_day_done">Дневной лимит исчерпан</string>
-    <string name="channel_lock">Оставшееся время (экран блокировки)</string>
+    <string name="channel_lock">Оставшееся время на экране блокировки</string>
+    <string name="shade">Шторка уведомлений</string>
+    <string name="shade_hint">Tempus держит в шторке уведомлений строку с оставшимся временем. Чтобы её убрать, выключите категорию «%1$s» в настройках системы. Уведомления о лимитах и строка на экране блокировки останутся.</string>
+    <string name="shade_open">Открыть категорию</string>
     <string name="lock">Экран блокировки</string>
     <string name="lock_off">Не показывать</string>
     <string name="lock_current">Текущая группа</string>
